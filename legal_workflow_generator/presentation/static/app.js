@@ -316,10 +316,27 @@ function renderMessage(msg) {
     if (msg.role === 'user') {
         bubble.textContent = msg.content;
     } else {
-        bubble.innerHTML = formatAnswer(msg.content);
+        bubble.appendChild(renderAnswer(msg));
+        if (msg.abstained) bubble.classList.add('abstained');
     }
 
     body.appendChild(bubble);
+
+    // Meta row: author · time (+ copy for assistant answers)
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.innerHTML = `<span class="msg-author">${msg.role === 'user' ? 'You' : 'Assistant'}</span>` +
+        `<span class="msg-time">${escapeHtml(formatTime(msg.timestamp))}</span>`;
+    if (msg.role === 'assistant') {
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'msg-action';
+        copyBtn.type = 'button';
+        copyBtn.title = 'Copy answer';
+        copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+        copyBtn.addEventListener('click', () => copyText(msg.content, copyBtn));
+        meta.appendChild(copyBtn);
+    }
+    body.appendChild(meta);
 
     // Pipeline inspector for assistant messages
     if (msg.role === 'assistant' && msg.pipeline) {
@@ -384,39 +401,367 @@ function showTypingIndicator() {
 // Answer Formatting
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function formatAnswer(text) {
-    if (!text) return '';
+// The backend (`_stitch_sections` / `stitch_answer` / `abstain` in agent/nodes.py) returns a plain-text
+// document. We parse it into sections and render each one with real structure; anything we don't
+// recognise falls back to a generic markdown-ish renderer so no text is ever lost.
 
-    // Escape HTML first so user/LLM content can't inject markup
-    let html = escapeHtml(text);
+const BAR_RE = /^[━═─\-=]{4,}$/;
+const SECTION_HEADERS = {
+    'LEGAL COMPLIANCE WORKFLOW': 'title',
+    'SUMMARY': 'summary',
+    'ACTION CHECKLIST': 'checklist',
+    'SOURCES': 'sources',
+    '⚠ KNOWLEDGE GAPS IDENTIFIED': 'gaps',
+};
+const STEP_RE = /^Step\s+(\d+):\s*(.*)\s+—\s+\[([^\]]+)\](.*)$/;
+const DISCLAIMER_RE = /^(⚠\s*)?(This is informational guidance|Consult a qualified legal professional)/;
 
-    // Lines of special characters (━━━, ===, ---) → <hr>
-    html = html.replace(/^[━═─\-=]{4,}$/gm, '<hr class="answer-hr">');
+function parseWorkflowAnswer(text) {
+    const doc = {
+        query: '', asOf: '', summary: [], groups: [], sources: [],
+        warnings: [], gapsIntro: [], gaps: [], disclaimer: [], extra: [],
+    };
+    let section = 'preamble';
+    let group = null;
+    let sawStructure = false;
 
-    // Section titles (all-caps lines like SUMMARY, ACTION CHECKLIST, SOURCES, etc.)
-    html = html.replace(/^([A-Z][A-Z\s&\/]{3,})$/gm, '<span class="answer-section-title">$1</span>');
+    for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (BAR_RE.test(line)) continue;
 
-    // Warning lines (⚠)
-    html = html.replace(/^(⚠.*)$/gm, '<span class="answer-warning">$1</span>');
+        if (SECTION_HEADERS[line]) {
+            section = SECTION_HEADERS[line];
+            if (section === 'summary' || section === 'checklist') sawStructure = true;
+            continue;
+        }
+        if (DISCLAIMER_RE.test(line)) { doc.disclaimer.push(line.replace(/^⚠\s*/, '')); continue; }
+        if (line.startsWith('⚠')) { doc.warnings.push(line.replace(/^⚠\s*/, '')); continue; }
 
-    // Markdown bold: **text** → <strong>text</strong>
+        switch (section) {
+            case 'title':
+            case 'preamble': {
+                const m = line.match(/^(Query|Valid as of):\s*(.*)$/);
+                if (m && m[1] === 'Query') doc.query = m[2];
+                else if (m) doc.asOf = m[2];
+                else doc.extra.push(line);
+                break;
+            }
+            case 'summary': {
+                const body = line.replace(/^[-*]\s+/, '');
+                const idx = body.indexOf(': ');
+                doc.summary.push(idx > 0 && idx < 80
+                    ? { label: body.slice(0, idx), text: body.slice(idx + 2) }
+                    : { label: '', text: body });
+                break;
+            }
+            case 'checklist': {
+                const head = line.match(/^\*\*(.+)\*\*$/);
+                if (head) { group = { label: head[1], steps: [], notes: [] }; doc.groups.push(group); break; }
+                if (!group) { group = { label: '', steps: [], notes: [] }; doc.groups.push(group); }
+                const m = line.match(STEP_RE);
+                if (m) group.steps.push(parseStep(m));
+                else group.notes.push(line);
+                break;
+            }
+            case 'sources': {
+                const m = line.match(/^[-*]?\s*\[([^\]]+)\]\s*\|?\s*(.*)$/);
+                if (m) doc.sources.push({ id: m[1], title: m[2] });
+                else doc.extra.push(line);
+                break;
+            }
+            case 'gaps': {
+                if (/^[-*]\s+/.test(line)) {
+                    const body = line.replace(/^[-*]\s+/, '');
+                    const idx = body.indexOf(': ');
+                    doc.gaps.push(idx > 0 ? { label: body.slice(0, idx), text: body.slice(idx + 2) } : { label: '', text: body });
+                } else {
+                    doc.gapsIntro.push(line);
+                }
+                break;
+            }
+        }
+    }
+    return sawStructure ? doc : null;
+}
+
+function parseStep(m) {
+    let rest = m[4] || '';
+    let appliesTo = '';
+    const notes = [];
+    rest = rest.replace(/\(applies to:\s*([^)]+)\)/, (_, a) => { appliesTo = a.trim(); return ''; });
+    rest = rest.replace(/\[NOTE:\s*(.*?)\]/g, (_, n) => { notes.push(n.trim()); return ''; });
+    if (rest.trim()) notes.push(rest.trim());
+    return { n: m[1], action: m[2].trim(), provision: m[3].trim(), appliesTo, notes };
+}
+
+/** Escape, then apply a small safe subset of inline markdown (bold, italic, code). */
+function inlineFormat(text) {
+    let html = escapeHtml(text || '');
     html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-
-    // Markdown italic: *text* → <em>text</em> (after bold, so ** isn't half-matched)
-    html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
-
-    // Inline code: `text` → <code>text</code>
+    html = html.replace(/(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, '<em>$1</em>');
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-    // Markdown bullet lines: "- item" or "* item" → <li>item</li>, wrapped per line
-    html = html.replace(/^[-*]\s+(.+)$/gm, '<li>$1</li>');
-
-    // Numbered lines like "Step 1: ..." stay as-is (your existing format), no change needed
-
-    // Newlines → <br> (do this last, after block-level replacements above)
-    html = html.replace(/\n/g, '<br>');
-
     return html;
+}
+
+function el(tag, className, html) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (html !== undefined) node.innerHTML = html;
+    return node;
+}
+
+const ICONS = {
+    summary: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg>',
+    checklist: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h4M12 14h4"/></svg>',
+    sources: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4"/></svg>',
+    warning: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l8 14H2L10 3zM10 8v4M10 14.5v.01"/></svg>',
+    info: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.5v.01"/></svg>',
+    copy: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2"/></svg>',
+    check: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3L15 7"/></svg>',
+};
+
+function sectionHeader(icon, title, right) {
+    const h = el('div', 'ans-section-head');
+    h.innerHTML = `<span class="ans-section-icon">${ICONS[icon]}</span><h3>${escapeHtml(title)}</h3>`;
+    if (right) h.appendChild(right);
+    return h;
+}
+
+function callout(kind, title, lines) {
+    const c = el('div', `ans-callout ${kind}`);
+    c.innerHTML = `<span class="ans-callout-icon">${ICONS[kind === 'warning' ? 'warning' : 'info']}</span>`;
+    const body = el('div', 'ans-callout-body');
+    if (title) body.appendChild(el('div', 'ans-callout-title', escapeHtml(title)));
+    lines.forEach(l => body.appendChild(el('p', '', inlineFormat(l))));
+    c.appendChild(body);
+    return c;
+}
+
+/** Render an assistant answer into a DOM node (structured when possible, generic otherwise). */
+function renderAnswer(msg) {
+    const text = msg.content || '';
+    const doc = parseWorkflowAnswer(text);
+    if (doc) return renderWorkflow(doc, msg);
+    if (msg.abstained) return renderAbstain(text);
+    const wrap = el('div', 'ans-generic');
+    wrap.innerHTML = formatGeneric(text);
+    return wrap;
+}
+
+function renderWorkflow(doc, msg) {
+    const root = el('div', 'ans-workflow');
+    const uid = msg.id;
+
+    // ── Header ──
+    const head = el('div', 'ans-header');
+    head.appendChild(el('div', 'ans-eyebrow', 'Compliance workflow'));
+    if (doc.query) head.appendChild(el('div', 'ans-query', escapeHtml(doc.query)));
+    const meta = el('div', 'ans-meta');
+    const stepCount = doc.groups.reduce((a, g) => a + g.steps.length, 0);
+    const domains = doc.groups.filter(g => g.label).length;
+    if (doc.asOf) meta.appendChild(el('span', 'ans-chip', `Valid as of <strong>${escapeHtml(doc.asOf)}</strong>`));
+    if (domains) meta.appendChild(el('span', 'ans-chip', `${domains} domain${domains !== 1 ? 's' : ''}`));
+    meta.appendChild(el('span', 'ans-chip', `${stepCount} step${stepCount !== 1 ? 's' : ''}`));
+    if (doc.sources.length) meta.appendChild(el('span', 'ans-chip', `${doc.sources.length} source${doc.sources.length !== 1 ? 's' : ''}`));
+    head.appendChild(meta);
+    root.appendChild(head);
+
+    doc.extra.forEach(l => root.appendChild(el('p', 'ans-extra', inlineFormat(l))));
+
+    // ── Summary ──
+    if (doc.summary.length) {
+        const sec = el('section', 'ans-section');
+        sec.appendChild(sectionHeader('summary', 'Summary'));
+        // Group bullets by domain so each domain tag appears once.
+        const byDomain = [];
+        doc.summary.forEach(s => {
+            const key = s.label.replace(/\s*\(.*\)$/, '');
+            let g = byDomain.find(x => x.key === key);
+            if (!g) byDomain.push(g = { key, items: [] });
+            g.items.push(s);
+        });
+        const wrap = el('div', 'ans-summary');
+        byDomain.forEach(g => {
+            const row = el('div', 'ans-summary-group');
+            if (g.key) row.appendChild(el('span', 'ans-domain-tag', escapeHtml(g.key)));
+            const ul = el('ul');
+            g.items.forEach(s => {
+                const li = el('li');
+                if (/not addressed/i.test(s.text) || /not addressed/i.test(s.label)) li.classList.add('muted');
+                const qualifier = s.label.match(/\((.*)\)$/);
+                li.innerHTML = (qualifier ? `<em class="ans-qualifier">${escapeHtml(qualifier[1])}:</em> ` : '') + inlineFormat(s.text);
+                ul.appendChild(li);
+            });
+            row.appendChild(ul);
+            wrap.appendChild(row);
+        });
+        sec.appendChild(wrap);
+        root.appendChild(sec);
+    }
+
+    // ── Action checklist ──
+    const sourceIds = new Set(doc.sources.map(s => s.id));
+    const sourceTitles = Object.fromEntries(doc.sources.map(s => [s.id, s.title]));
+    if (doc.groups.length) {
+        const sec = el('section', 'ans-section');
+        const progress = el('div', 'ans-progress');
+        progress.innerHTML = `<span class="ans-progress-text"></span><span class="ans-progress-bar"><span></span></span>`;
+        sec.appendChild(sectionHeader('checklist', 'Action checklist', stepCount ? progress : null));
+
+        const updateProgress = () => {
+            const boxes = sec.querySelectorAll('.ans-step input[type="checkbox"]');
+            const done = Array.from(boxes).filter(b => b.checked).length;
+            progress.querySelector('.ans-progress-text').textContent = `${done} of ${boxes.length} done`;
+            progress.querySelector('.ans-progress-bar span').style.width = boxes.length ? `${(done / boxes.length) * 100}%` : '0';
+            progress.classList.toggle('complete', boxes.length > 0 && done === boxes.length);
+        };
+
+        doc.groups.forEach(g => {
+            const grp = el('div', 'ans-group');
+            if (g.label) {
+                const gh = el('div', 'ans-group-head');
+                gh.innerHTML = `<span class="ans-group-name">${escapeHtml(g.label)}</span>` +
+                    (g.steps.length ? `<span class="ans-group-count">${g.steps.length} step${g.steps.length !== 1 ? 's' : ''}</span>` : '');
+                grp.appendChild(gh);
+            }
+            g.notes.forEach(n => grp.appendChild(el('p', 'ans-group-note', inlineFormat(n))));
+
+            if (g.steps.length) {
+                const list = el('ul', 'ans-steps');
+                g.steps.forEach(st => {
+                    const li = el('li', 'ans-step');
+                    const id = `${uid}-step-${st.n}`;
+                    const cite = sourceIds.has(st.provision)
+                        ? `<a class="ans-cite" href="#${uid}-src-${cssSafe(st.provision)}" title="${escapeHtml(sourceTitles[st.provision] || st.provision)}">${escapeHtml(st.provision)}</a>`
+                        : `<span class="ans-cite">${escapeHtml(st.provision)}</span>`;
+                    li.innerHTML = `
+                        <input type="checkbox" id="${id}">
+                        <label for="${id}" class="ans-check" aria-hidden="true">${ICONS.check}</label>
+                        <div class="ans-step-body">
+                            <label for="${id}" class="ans-step-action"><span class="ans-step-num">${escapeHtml(st.n)}</span>${inlineFormat(st.action)}</label>
+                            <div class="ans-step-meta">
+                                ${cite}
+                                ${st.appliesTo ? `<span class="ans-applies">Applies to: ${escapeHtml(st.appliesTo)}</span>` : ''}
+                            </div>
+                            ${st.notes.map(n => `<div class="ans-step-note ${noteKind(n)}">${inlineFormat(n)}</div>`).join('')}
+                        </div>`;
+                    li.querySelector('input').addEventListener('change', (e) => {
+                        li.classList.toggle('done', e.target.checked);
+                        updateProgress();
+                    });
+                    list.appendChild(li);
+                });
+                grp.appendChild(list);
+            }
+            sec.appendChild(grp);
+        });
+        updateProgress();
+        root.appendChild(sec);
+    }
+
+    // ── Sources ──
+    if (doc.sources.length) {
+        const sec = el('section', 'ans-section');
+        sec.appendChild(sectionHeader('sources', 'Sources'));
+        const ol = el('ol', 'ans-sources');
+        doc.sources.forEach(s => {
+            const li = el('li');
+            li.id = `${uid}-src-${cssSafe(s.id)}`;
+            li.innerHTML = `<code class="ans-source-id">${escapeHtml(s.id)}</code>` +
+                `<span class="ans-source-title">${escapeHtml(s.title || '')}</span>`;
+            ol.appendChild(li);
+        });
+        sec.appendChild(ol);
+        root.appendChild(sec);
+        // Smooth-scroll + flash the source instead of jumping the whole page.
+        root.addEventListener('click', (e) => {
+            const a = e.target.closest('a.ans-cite');
+            if (!a) return;
+            e.preventDefault();
+            const target = root.querySelector(`[id="${a.getAttribute('href').slice(1)}"]`);
+            if (!target) return;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.remove('flash');
+            void target.offsetWidth;
+            target.classList.add('flash');
+        });
+    }
+
+    // ── Warnings / gaps / disclaimer ──
+    doc.warnings.forEach(w => root.appendChild(callout('warning', '', [w])));
+    if (doc.gaps.length || doc.gapsIntro.length) {
+        const c = callout('warning', 'Knowledge gaps identified',
+            doc.gapsIntro.length ? [doc.gapsIntro.join(' ')] : []);
+        if (doc.gaps.length) {
+            const ul = el('ul', 'ans-gaps');
+            doc.gaps.forEach(g => ul.appendChild(el('li', '',
+                (g.label ? `<strong>${escapeHtml(g.label)}</strong> — ` : '') + inlineFormat(g.text))));
+            c.querySelector('.ans-callout-body').appendChild(ul);
+        }
+        root.appendChild(c);
+    }
+    if (doc.disclaimer.length) {
+        root.appendChild(el('div', 'ans-disclaimer', `${ICONS.info}<span>${doc.disclaimer.map(escapeHtml).join(' ')}</span>`));
+    }
+    return root;
+}
+
+function noteKind(note) {
+    if (/not yet in force/i.test(note)) return 'pending';
+    if (/partly supported|not checked/i.test(note)) return 'caution';
+    return '';
+}
+
+function cssSafe(s) {
+    return String(s).replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+function renderAbstain(text) {
+    const wrap = el('div', 'ans-abstain');
+    wrap.appendChild(el('div', 'ans-abstain-title', `${ICONS.warning}<span>Unable to give a reliable answer</span>`));
+    text.split(/\n{2,}/).forEach(para => {
+        const p = para.trim();
+        if (!p) return;
+        const m = p.match(/^Reason:\s*([\s\S]*)$/);
+        if (m) wrap.appendChild(el('div', 'ans-abstain-reason', `<span>Reason</span>${inlineFormat(m[1])}`));
+        else wrap.appendChild(el('p', '', inlineFormat(p)));
+    });
+    return wrap;
+}
+
+/** Generic fallback: paragraphs, bullet lists, section titles, warnings. */
+function formatGeneric(text) {
+    const out = [];
+    let list = null;
+    const flush = () => { if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; } };
+    for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (!line) { flush(); continue; }
+        if (BAR_RE.test(line)) { flush(); out.push('<hr class="answer-hr">'); continue; }
+        const bullet = line.match(/^[-*•]\s+(.+)$/);
+        if (bullet) { (list ||= []).push(`<li>${inlineFormat(bullet[1])}</li>`); continue; }
+        flush();
+        if (line.startsWith('⚠')) out.push(`<div class="answer-warning">${inlineFormat(line)}</div>`);
+        else if (/^[A-Z][A-Z\s&\/]{3,}$/.test(line)) out.push(`<div class="answer-section-title">${escapeHtml(line)}</div>`);
+        else out.push(`<p>${inlineFormat(line)}</p>`);
+    }
+    flush();
+    return out.join('');
+}
+
+function formatTime(d) {
+    return d instanceof Date ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+async function copyText(text, btn) {
+    try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.innerHTML;
+        btn.classList.add('copied');
+        btn.innerHTML = `${ICONS.check}<span>Copied</span>`;
+        setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = prev; }, 1500);
+    } catch { /* clipboard unavailable (e.g. insecure context) */ }
 }
 
 function escapeHtml(str) {
