@@ -1173,6 +1173,11 @@ def _domain_worker(domain: str, search_q: str, user_q: str, rag, multi: bool = F
                 docs = _keep_selected(docs, picked, suggested, window_ids)
                 res.docs = [Provision.from_dict(d) for d in docs]
                 res.key_ids = picked
+                if s.cover_suggested:
+                    # v6: the planner's suggestions that made it into the context are also marked as needed, so the
+                    # generator writes a step for each one its text supports (the claim check still applies)
+                    have = {d.get("provision_id") for d in docs}
+                    res.key_ids = list(dict.fromkeys(picked + [i for i in suggested if i in have]))
                 trace.append(f"{_el(t0)}[{domain}] grade → {res.grade}: {res.reason}")
                 trace.append(f"{_el(t0)}[{domain}] select → {picked} ({len(docs)} docs kept)")
             elif docs:
@@ -1442,9 +1447,37 @@ def grade_answerability(state: AgentState) -> AgentState:
     return state
 
 
+def _entailed_only(state: AgentState) -> bool:
+    """settings.ground_fallback (v6): rebuild the answer from the steps the claim checker marked "entailed" (no
+    summary bullets, no partly supported steps). Returns False when no such step exists."""
+    results = []
+    for d in state.get("domain_results") or []:
+        r = DomainResult(**{k: v for k, v in d.items() if k in DomainResult.__dataclass_fields__})
+        r.steps = [Step(**st) if isinstance(st, dict) else st for st in r.steps]
+        r.steps = [st for st in r.steps if st.verdict == "entailed"]
+        r.summary, r.not_covered = [], ""
+        r.cited = list(dict.fromkeys(st.provision_id for st in r.steps))
+        results.append(r)
+    if not any(r.steps for r in results):
+        return False
+    state["answer"] = _stitch_sections(state["query"], results, as_of=state.get("as_of", ""))
+    state["citations"] = list(dict.fromkeys(c for r in results for c in r.cited))
+    have = {d.get("provision_id", "") for d in state["retrieved_docs"]}
+    state["verified_citations"] = [c for c in state["citations"] if c in have]
+    state["domain_results"] = [r.to_dict() | {"docs": d.get("docs", [])}
+                               for r, d in zip(results, state.get("domain_results") or [])]
+    return True
+
+
 def grade_parallel(state: AgentState, config: RunnableConfig = None) -> AgentState:
     use_settings(config)
-    g_upd, g_line = _groundedness(state)      # the only LLM call; answerability is pure code
+    g_upd, g_line = _groundedness(state)
+    if g_upd.get("groundedness_grade") == "not_grounded" and current_settings().ground_fallback             and _entailed_only(state):
+        # one sentence the grader could not ground used to refuse the whole answer; instead keep only the steps
+        # each individually entailed by their cited text, and grade that answer again
+        state["trace"].append(g_line)
+        g_upd, g_line = _groundedness(state)
+        g_line = "ground_fallback → kept entailed steps only; " + g_line
     a_upd, a_line = _answerability(state)
     state.update(g_upd)
     state.update(a_upd)
