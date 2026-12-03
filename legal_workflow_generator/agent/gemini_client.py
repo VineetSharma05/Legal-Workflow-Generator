@@ -120,12 +120,14 @@ class _RotatingModels:
     def generate_content(self, *args, **kwargs):
         pool = self._owner.pool
         kwargs = _with_default_temperature(kwargs)
-        last_exc = None
+        last_exc = transient = None
         for idx in pool.order():
             try:
                 response = self._owner._client(idx).models.generate_content(*args, **kwargs)
             except Exception as e:  # noqa: BLE001 - any failure moves on to the next key
                 last_exc = e
+                if not any(t in str(e) for t in _BAD_KEY_MARKERS):
+                    transient = e
                 pool.mark_failed(idx, str(e))
                 if len(pool.keys) > 1:
                     logger.warning("Gemini key #%d failed (%s); trying next key", idx + 1, str(e)[:120])
@@ -134,7 +136,9 @@ class _RotatingModels:
             _record_usage(response)
             return response
         assert last_exc is not None
-        raise last_exc
+        # If any key failed transiently (503 overload, 429 rate limit, timeout), raise that error so the caller
+        # backs off and retries; a dead key (403/401) tried last must not look like a fatal billing error.
+        raise transient or last_exc
 
 
 class RotatingGeminiClient:
