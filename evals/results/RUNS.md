@@ -8,6 +8,9 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 
 | Run (file stem) | Folder | Temperature | Pipeline | Recall | Out-of-scope refused | Answerable refused |
 |---|---|---|---|---|---|---|
+| `eval_pipeline_v7_t0` | `gemini_v7/` | 0 | v7: v6 + core_citations (one selection call keeps the legal-basis provision per issue) | 0.703 | 10/10 | 1 |
+| `eval_fresh_v7_t0` | `gemini_v7/` | 0 | v7 on held-out #1 | 0.765 | 10/10 | 0 |
+| `eval_fresh2_v7_t0` | `gemini_v7/` | 0 | v7 on held-out #2 (the selection prompt was tuned on saved v6 answers of all three sets) | 0.774 | 9/10 | 1 |
 | `eval_pipeline_v6_t0` | `gemini_v6/` | 0 | v6: v5 + suggest_cap=8, cover_suggested, ground_fallback (merged dev code) | **0.862** | 10/10 | 1 |
 | `eval_fresh_v6_t0` | `gemini_v6/` | 0 | v6 on held-out #1. **Not held-out for v6**: v6 was designed from v5's misses on it | 0.895 | 10/10 | 0 |
 | `eval_fresh2_v6_t0` | `gemini_v6/` | 0 | v6 on **held-out #2** (`evals/fresh_queries_v2.py`, `--test-set fresh2`; 40 answerable), written after v6 was frozen | 0.946 | 9/10 | 0 |
@@ -24,7 +27,13 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 
 v6 vs v5, paired recall difference on the same answerable queries: main +0.046 [+0.005, +0.092] (better 14,
 worse 4); held-out #1 +0.038 [−0.033, +0.113] (better 7, worse 4). v6 cites more provisions (citation precision
-main 0.221 → 0.144) and uses about 25-30% more tokens. Details: `reports/v5 to v6 results report.pdf`.
+main 0.221 → 0.144) and uses about 25-30% more tokens.
+
+v7 trades recall for citation precision: main 0.144 → 0.441, held-out #1 0.166 → 0.595, held-out #2 0.167 → 0.667;
+over all 170 answerable queries precision 0.156 → 0.529 and recall 0.890 → 0.734 (v7 − v6 recall: main −0.159
+[−0.216, −0.107], held-out #1 −0.130 [−0.198, −0.066], held-out #2 −0.172 [−0.245, −0.104]). On held-out #2 the
+selection call failed for 4 queries (API errors), which then kept all their citations. Details:
+`reports/v5 to v7 results report.pdf`.
 
 Other folders and files:
 
