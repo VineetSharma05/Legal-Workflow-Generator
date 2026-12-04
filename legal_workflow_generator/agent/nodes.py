@@ -1179,6 +1179,7 @@ def _domain_worker(domain: str, search_q: str, user_q: str, rag, multi: bool = F
                 docs = _keep_selected(docs, picked, suggested, window_ids)
                 res.docs = [Provision.from_dict(d) for d in docs]
                 res.key_ids = picked
+                res.top_pick = picked[0] if picked else ""
                 if s.cover_suggested:
                     # v6: the planner's suggestions that made it into the context are also marked as needed, so the
                     # generator writes a step for each one its text supports (the claim check still applies)
@@ -1276,6 +1277,64 @@ def _stitch_sections(query: str, results: list, as_of: str = "") -> str:
     ])
 
 
+CORE_PROMPT = """Question: {q}
+
+A draft answer cites the provisions below, grouped by legal area. Under each provision are the steps it supports.
+
+{blocks}
+
+Choose the PRIMARY provisions a lawyer would cite for this question:
+1. List the distinct issues the question asks about (one per separate thing asked; a question about one topic
+   is one issue).
+2. For each issue, pick the one provision that itself creates the duty, right, condition, prohibition, liability,
+   procedure or consequence asked about. Add a second provision for an issue only if the question explicitly
+   asks about two aspects of it that sit in different provisions (for example both the duty and its penalty, or
+   both the condition and the time limit).
+Leave out: definitions (unless the question asks what something means or who is covered), provisions that only
+support, repeat or apply the primary one, general penalty or offence sections the question did not ask about,
+rule-making and government powers, and provisions about a different kind of entity or situation.
+Use only identifiers from the list above.
+
+Reply ONLY with JSON: {{"issues": [{{"issue": "...", "provisions": ["<identifier>"]}}]}}"""
+
+
+def _core_select(query: str, results: list) -> list | None:
+    """settings.core_citations (v7): one LLM call over the whole draft answer that keeps, per issue the question
+    raises, the provision that is its legal basis plus its implementing rule / replacing law. Returns the kept ids,
+    or None when the call fails or keeps nothing (the caller then leaves the answer unchanged)."""
+    blocks, cited = [], {}
+    for r in results:
+        if not r.steps:
+            continue
+        titles = {d.get("provision_id"): d.get("title") or "" for d in r.docs}
+        by = {}
+        for st in r.steps:
+            by.setdefault(st.provision_id, []).append(st.action)
+            cited[st.provision_id.lower()] = st.provision_id
+        lines = [f"## {_DOMAIN_LABELS[r.domain]}"]
+        for pid, acts in by.items():
+            lines.append(f"[{pid}] {titles.get(pid, '')}")
+            lines += [f"   - {a[:220]}" for a in acts[:3]]
+        blocks.append("\n".join(lines))
+    if not cited:
+        return None
+    try:
+        raw = _llm("You are a senior Indian corporate lawyer. Reply in JSON only.",
+                   CORE_PROMPT.format(q=query, blocks="\n\n".join(blocks)))
+        issues = _parse_json(raw).get("issues") or []
+    except LLMUnavailable:
+        return None
+    except Exception:  # noqa: BLE001 - unparseable reply: keep the answer as it is
+        return None
+    keep = []
+    for it in issues:
+        for pid in (it.get("provisions") or []) if isinstance(it, dict) else []:
+            canon = cited.get(re.sub(r"[\s\[\]\"'`]", "", str(pid)).lower())
+            if canon and canon not in keep:
+                keep.append(canon)
+    return keep or None
+
+
 def domain_pipeline(state: AgentState, config: RunnableConfig = None) -> AgentState:
     use_settings(config)
     rag = _get_rag_pipeline()
@@ -1305,6 +1364,26 @@ def domain_pipeline(state: AgentState, config: RunnableConfig = None) -> AgentSt
         state["all_domains"] = [d for d in state.get("all_domains") or [] if d not in gone]
         state["trace"].append(f"domain_pipeline → dropped unconfirmed domain(s) {sorted(gone)}: "
                               f"suggested only by the LLM classifier and nothing relevant was retrieved")
+
+    if current_settings().core_citations and any(r.steps for r in results):
+        keep = _core_select(user_q, results)
+        if keep is None:
+            state["trace"].append("core_citations → no usable selection; answer kept as generated")
+        else:
+            # the grader's first pick in each domain (its "most important" provision) is always kept as well
+            kept = set(keep) | {r.top_pick for r in results if r.top_pick}
+            n_before = sum(len(r.steps) for r in results)
+            for r in results:
+                r.steps = [st for st in r.steps if st.provision_id in kept]
+                r.cited = list(dict.fromkeys(st.provision_id for st in r.steps))
+            emptied = {r.domain for r in results if r.grade == "sufficient" and not r.steps}
+            if emptied and len(emptied) < len(results):
+                # the selection judged this legal area not needed for the question: drop it rather than show an
+                # empty section (the same way unconfirmed domains are dropped above)
+                results = [r for r in results if r.domain not in emptied]
+                state["all_domains"] = [d for d in state.get("all_domains") or [] if d not in emptied]
+            state["trace"].append(f"core_citations → kept {keep} ({sum(len(r.steps) for r in results)} of "
+                                  f"{n_before} steps){'; dropped ' + str(sorted(emptied)) if emptied else ''}")
 
     seen, all_docs = set(), []
     for r in results:
