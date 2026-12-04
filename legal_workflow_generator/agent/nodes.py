@@ -17,6 +17,7 @@ import contextvars
 import datetime
 import json
 import logging
+import os
 import random
 import re
 import threading
@@ -104,7 +105,7 @@ _RETRYABLE = ("429", "500", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "overloa
 
 
 def _llm(schema: type[T] | str, system: str, user: str | None = None, grader: bool = False,
-         max_retries: int = 5) -> T | str:
+         max_retries: int | None = None) -> T | str:
     """The one LLM boundary: routed to the run's provider, rate limited, retried on 429/5xx.
 
     Structured:  _llm(Schema, system, user) -> Schema instance (raises StructuredOutputError on a bad reply).
@@ -120,7 +121,7 @@ def _llm(schema: type[T] | str, system: str, user: str | None = None, grader: bo
             if schema is None:
                 return call(system, user or "")
             return call(system, user or "", schema=schema)
-    return _with_retries(provider, once, max_retries)
+    return _with_retries(provider, once, max_retries or LLM_MAX_RETRIES)
 
 
 # Number of LLM calls that finally failed (after retries) in this process. Some stages deliberately carry on
@@ -136,10 +137,15 @@ def _note_failure(msg: str) -> None:
         LLM_FAILURES["last"] = msg[:300]
 
 
-def _with_retries(provider: str, fn, max_retries: int = 5):
+# Attempts per LLM call (each attempt already tries every Gemini key). LLM_MAX_RETRIES raises it for long runs
+# during API overload; it changes only how long a call keeps trying, never what the model is asked.
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "5"))
+
+
+def _with_retries(provider: str, fn, max_retries: int | None = None):
     """Run fn(), retrying on 429/5xx with backoff. Raises LLMUnavailable when quota/overload persists."""
     try:
-        return _with_retries_inner(provider, fn, max_retries)
+        return _with_retries_inner(provider, fn, max_retries or LLM_MAX_RETRIES)
     except Exception as e:  # noqa: BLE001 - counted, then re-raised unchanged
         _note_failure(f"{type(e).__name__}: {e}")
         raise
@@ -158,7 +164,7 @@ def _with_retries_inner(provider: str, fn, max_retries: int):
             if retryable and attempt < max_retries - 1:
                 limiter.retries += 1
                 m = re.search(r"retry in ([\d.]+)s", msg)
-                time.sleep(min(float(m.group(1)) + 1 if m else 2 ** attempt + random.random(), 90))
+                time.sleep(min(float(m.group(1)) + 1 if m else 2 ** min(attempt, 5) + random.random(), 90))
                 continue
             if retryable:
                 raise LLMUnavailable(f"{provider} unavailable after {max_retries} attempts: {msg[:120]}") from e
