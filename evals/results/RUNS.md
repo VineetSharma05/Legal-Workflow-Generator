@@ -8,6 +8,9 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 
 | Run (file stem) | Folder | Temperature | Pipeline | Recall | Out-of-scope refused | Answerable refused |
 |---|---|---|---|---|---|---|
+| `eval_pipeline_v6_t0` | `gemini_v6/` | 0 | v6: v5 + suggest_cap=8, cover_suggested, ground_fallback (merged dev code) | **0.862** | 10/10 | 1 |
+| `eval_fresh_v6_t0` | `gemini_v6/` | 0 | v6 on held-out #1. **Not held-out for v6**: v6 was designed from v5's misses on it | 0.895 | 10/10 | 0 |
+| `eval_fresh2_v6_t0` | `gemini_v6/` | 0 | v6 on **held-out #2** (`evals/fresh_queries_v2.py`, `--test-set fresh2`; 40 answerable), written after v6 was frozen | 0.946 | 9/10 | 0 |
 | `eval_pipeline_v5_t0` | `gemini_v5/` | 0 | v5: v4 + overlap snippets, verify_chars=4000, domain guide, none_abstain, strict_grade | **0.816** | 10/10 | 2 |
 | `eval_fresh_v5_t0` | `gemini_v5/` | 0 | v5 on the 50 held-out queries. **Not held-out for v5**: v5 was designed after studying v4's failures on them | 0.858 | 9/10 | 0 |
 | `eval_dev_v5` / `eval_dev_v4_rerun` | `gemini_v5/` | 0 | v5 and a same-day v4 rerun on the 64 dev queries (`evals/dev_queries.txt`) | 0.754 / 0.703 | - | 2 / 1 |
@@ -19,7 +22,14 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 | `eval_pipeline_suggest` / `_r2` | `gemini_v2/` | 0 | planner suggestions on | 0.647 | 8/10 | 2 |
 | `eval_pipeline_base` | `gemini_v2/` | 0 | starting pipeline | 0.603 | 9/10 | 3 |
 
+v6 vs v5, paired recall difference on the same answerable queries: main +0.046 [+0.005, +0.092] (better 14,
+worse 4); held-out #1 +0.038 [−0.033, +0.113] (better 7, worse 4). v6 cites more provisions (citation precision
+main 0.221 → 0.144) and uses about 25-30% more tokens. Details: `reports/v5 to v6 results report.pdf`.
+
 Other folders and files:
+
+- `gemini_v6/run_final_v6.sh`, `run_fresh2_v6.sh`: the runners used for the v6 runs (wait for the API, resume after
+  stops, `LLM_MAX_RETRIES=30`); `*.log` / `run_*.out` are their logs.
 
 - `dev/`: three runs on a 64-query development set (54 queries v3 scored below 1.0 plus 10 random controls),
   default temperature: `dev_base` (v3 rerun, 0.599), `dev_select` (selector v1, 0.611), `dev_select2`

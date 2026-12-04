@@ -1,0 +1,23 @@
+2026-12-03 21:02:05 API not ready, waiting 10 min
+2026-12-03 21:14:42 API not ready, retrying in 20s
+2026-12-03 21:18:02 API not ready, retrying in 20s
+2026-12-03 21:18:29 pipeline_v6_t0 attempt 1
+2026-12-03 21:22:54 pipeline_v6_t0 exit 75
+2026-12-03 21:25:54 pipeline_v6_t0 attempt 2
+2026-12-03 21:29:34 pipeline_v6_t0 exit 75
+2026-12-03 21:33:05 API not ready, retrying in 20s
+2026-12-03 21:34:43 API not ready, retrying in 20s
+2026-12-03 21:37:01 API not ready, retrying in 20s
+2026-12-03 21:38:14 API not ready, retrying in 20s
+2026-12-03 21:39:32 API not ready, retrying in 20s
+2026-12-03 21:42:52 API not ready, retrying in 20s
+2026-12-03 21:44:20 API not ready, retrying in 20s
+2026-12-03 21:45:20 restart with LLM_MAX_RETRIES=30
+2026-12-03 21:47:17 pipeline_v6_t0 attempt 1
+2026-12-03 22:02:17 pipeline_v6_t0 exit 75
+2026-12-04 07:29:15 restart (new session, all retry sites use LLM_MAX_RETRIES=30)
+2026-12-04 07:29:19 pipeline_v6_t0 attempt 1
+2026-12-04 09:12:45 pipeline_v6_t0 exit 0
+2026-12-04 09:12:49 fresh_v6_t0 attempt 1
+2026-12-04 10:10:00 fresh_v6_t0 exit 0
+2026-12-04 10:10:00 ALL DONE

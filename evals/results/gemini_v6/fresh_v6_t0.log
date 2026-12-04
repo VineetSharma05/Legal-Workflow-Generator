@@ -1,0 +1,173 @@
+C:\Users\vinit\OneDrive\Desktop\College\Capstone\Capstone_v2\Legal-Workflow-Generator\.venv\Lib\site-packages\langchain_core\utils\pydantic.py:42: UserWarning: Core Pydantic V1 functionality isn't compatible with Python 3.14 or greater.
+  from pydantic.v1 import BaseModel as BaseModelV1
+
+======================================================================
+COMPLETE-DATASET MULTI-DOMAIN AGENT EVALUATION — 50 queries (provider=gemini, model=models/gemini-3.1-flash-lite, as_of=2026-10-15, tag=fresh_v6_t0, 0 already done)
+======================================================================
+
+[001/50] (single) what is the punishment for a business that misuses a customer's Aadhaa...
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[1mMPNetModel LOAD REPORT[0m from: sentence-transformers/all-mpnet-base-v2
+Key                     | Status     |  | 
+------------------------+------------+--+-
+embeddings.position_ids | UNEXPECTED |  | 
+
+[3mNotes:
+- UNEXPECTED[3m	:can be ignored when loading from different task/architecture; not ok if you expect identical arch.[0m
+Loading embedding model: sentence-transformers/all-mpnet-base-v2
+BM25 index built with 4888 laws
+        ANSWER (OK) | domains exp=['data_protection'] got=['data_protection'] | cit_recall=0.5 cov=1.0 | 69.13s | 20528 tok
+[002/50] (single) how fast must a telecom operator report a security incident to the gov...
+        ANSWER (OK) | domains exp=['data_protection'] got=['data_protection'] | cit_recall=1.0 cov=1.0 | 66.02s | 17841 tok
+[003/50] (single) can we cancel a contract because the other side pressured us from a po...
+        ANSWER (OK) | domains exp=['corporate_governance'] got=['corporate_governance'] | cit_recall=1.0 cov=1.0 | 60.99s | 12205 tok
+[004/50] (single) when is a manufacturer liable if a defective product injures a buyer, ...
+        ANSWER (OK) | domains exp=['corporate_governance'] got=['corporate_governance'] | cit_recall=1.0 cov=1.0 | 48.86s | 9214 tok
+[005/50] (single) can someone force us to license our patent if we are not working it in...
+        ANSWER (OK) | domains exp=['ip_licensing'] got=['ip_licensing'] | cit_recall=1.0 cov=1.0 | 21.96s | 11279 tok
+[006/50] (single) can a registered trademark be taken off the register if the owner has ...
+        ANSWER (OK) | domains exp=['ip_licensing'] got=['ip_licensing'] | cit_recall=1.0 cov=1.0 | 56.72s | 10320 tok
+[007/50] (single) how do we get a refund of unutilised GST input credit on exported serv...
+        ANSWER (OK) | domains exp=['taxation'] got=['taxation'] | cit_recall=1.0 cov=1.0 | 46.3s | 20211 tok
+[008/50] (single) we found an agreement that was never properly stamped, how do we get t...
+        ANSWER (OK) | domains exp=['taxation'] got=['taxation'] | cit_recall=1.0 cov=1.0 | 24.5s | 22926 tok
+[009/50] (single) is a strike illegal while conciliation proceedings are pending in a co...
+        ANSWER (OK) | domains exp=['employment'] got=['employment'] | cit_recall=1.0 cov=1.0 | 49.68s | 11395 tok
+[010/50] (single) what can an employer lawfully deduct from wages for damaged equipment ...
+        ANSWER (OK) | domains exp=['employment'] got=['employment'] | cit_recall=1.0 cov=1.0 | 52.18s | 18468 tok
+[011/50] (multi_2) a contractor brings inter-State migrant workmen to our site: can we pr...
+        ANSWER (OK) | domains exp=['data_protection', 'employment'] got=['data_protection', 'employment'] | cit_recall=1.0 cov=1.0 | 86.74s | 40872 tok
+[012/50] (multi_2) we run a crypto exchange: how long must we keep KYC and transaction re...
+        ANSWER (OK) | domains exp=['data_protection', 'taxation'] got=['corporate_governance', 'data_protection', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 74.81s | 46175 tok
+[013/50] (multi_2) an unlisted public company wants to convert into an LLP: what are the ...
+        ANSWER (OK) | domains exp=['corporate_governance', 'taxation'] got=['corporate_governance', 'taxation'] | cit_recall=1.0 cov=1.0 | 60.72s | 40093 tok
+[014/50] (multi_2) a newspaper startup employs journalists: who owns copyright in staff a...
+        ANSWER (OK) | domains exp=['employment', 'ip_licensing'] got=['employment', 'ip_licensing'] | cit_recall=1.0 cov=1.0 | 60.63s | 25887 tok
+[015/50] (multi_2) choosing a name for our new LLP when a similar trademark is already re...
+        ANSWER (OK) | domains exp=['corporate_governance', 'ip_licensing'] got=['corporate_governance', 'ip_licensing'] | cit_recall=0.667 cov=0.5 | 56.99s | 17039 tok
+[016/50] (multi_2) a worker died in an accident at our factory: what compensation is the ...
+        ANSWER (OK) | domains exp=['employment', 'taxation'] got=['employment', 'taxation'] | cit_recall=1.0 cov=1.0 | 62.63s | 35028 tok
+[017/50] (multi_2) a borrower disputes an inaccurate credit report from a credit bureau: ...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection'] got=['data_protection'] | cit_recall=0.333 cov=0.5 | 70.38s | 33165 tok
+[018/50] (multi_2) our social platform hosts user videos and a rights holder demands remo...
+Gemini key #1 failed ([SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)); trying next key
+        ANSWER (OK) | domains exp=['data_protection', 'ip_licensing'] got=['data_protection', 'ip_licensing'] | cit_recall=0.5 cov=1.0 | 114.16s | 28692 tok
+[019/50] (multi_2) claiming depreciation on a patent we acquired and registering the pate...
+        ANSWER (OK) | domains exp=['ip_licensing', 'taxation'] got=['ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 46.7s | 31198 tok
+[020/50] (multi_2) can a 17 year old be engaged as an apprentice and who must sign the ap...
+        ANSWER (OK) | domains exp=['corporate_governance', 'employment'] got=['corporate_governance', 'employment'] | cit_recall=1.0 cov=1.0 | 59.95s | 17644 tok
+[021/50] (multi_2) an insolvent company sold its building to a related party far below ma...
+        ANSWER (OK) | domains exp=['corporate_governance', 'taxation'] got=['corporate_governance', 'taxation'] | cit_recall=0.667 cov=1.0 | 73.02s | 27560 tok
+[022/50] (multi_2) who is personally liable in an LLP when provident fund contributions a...
+        ANSWER (OK) | domains exp=['corporate_governance', 'employment'] got=['corporate_governance', 'employment'] | cit_recall=0.5 cov=0.5 | 58.26s | 26027 tok
+[023/50] (multi_2) an author assigned book rights to our publishing house and now dispute...
+        ANSWER (OK) | domains exp=['ip_licensing', 'taxation'] got=['corporate_governance', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 67.07s | 36146 tok
+[024/50] (multi_2) an apprentice helped create our new product design: is an apprentice a...
+        ANSWER (OK) | domains exp=['employment', 'ip_licensing'] got=['employment', 'ip_licensing'] | cit_recall=1.0 cov=1.0 | 59.09s | 30864 tok
+[025/50] (multi_3) we want to pay part of the annual bonus to employees in shares: privat...
+        ANSWER (OK) | domains exp=['corporate_governance', 'employment', 'taxation'] got=['corporate_governance', 'employment', 'taxation'] | cit_recall=0.75 cov=1.0 | 67.39s | 46161 tok
+[026/50] (multi_3) credit scoring app: registering our brand as a trademark, privacy prin...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'ip_licensing'] got=['corporate_governance', 'data_protection', 'ip_licensing'] | cit_recall=1.0 cov=1.0 | 110.09s | 47318 tok
+[027/50] (multi_3) in-house R&D lab: tax deduction for scientific research spending, empl...
+        ANSWER (OK) | domains exp=['employment', 'ip_licensing', 'taxation'] got=['employment', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 65.26s | 51184 tok
+[028/50] (multi_3) data centre business: keeping subscriber records for five years, payin...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'taxation'] got=['corporate_governance', 'data_protection', 'taxation'] | cit_recall=1.0 cov=1.0 | 65.36s | 54426 tok
+[029/50] (multi_3) news startup: working hours and leave for journalists, privacy policy ...
+        ANSWER (OK) | domains exp=['data_protection', 'employment', 'ip_licensing'] got=['data_protection', 'employment', 'ip_licensing'] | cit_recall=1.0 cov=1.0 | 115.75s | 49698 tok
+[030/50] (multi_3) closing down an undertaking with 200 workers: voluntary liquidation, p...
+        ANSWER (OK) | domains exp=['corporate_governance', 'employment', 'taxation'] got=['corporate_governance', 'employment', 'taxation'] | cit_recall=1.0 cov=1.0 | 68.49s | 44152 tok
+[031/50] (multi_3) franchise network: licensing our mark to franchisees as registered use...
+        ANSWER (OK) | domains exp=['corporate_governance', 'ip_licensing', 'taxation'] got=['corporate_governance', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 93.67s | 56107 tok
+[032/50] (multi_3) payroll vendor leaked employee bank details: compensation under the IT...
+Gemini key #1 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+Gemini key #2 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+Gemini key #1 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment'] got=['corporate_governance', 'data_protection', 'employment'] | cit_recall=1.0 cov=1.0 | 128.1s | 63027 tok
+[033/50] (multi_3) two founders co-own a patent and run an LLP together: can one license ...
+        ANSWER (OK) | domains exp=['corporate_governance', 'ip_licensing', 'taxation'] got=['corporate_governance', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 101.6s | 41043 tok
+[034/50] (multi_4) restaurant chain run as an LLP: creche for women staff, how we collect...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment', 'taxation'] got=['corporate_governance', 'data_protection', 'employment', 'taxation'] | cit_recall=1.0 cov=1.0 | 109.12s | 63371 tok
+[035/50] (multi_4) wearable health device maker: a rival opposes our trademark applicatio...
+        ANSWER (OK) | domains exp=['data_protection', 'employment', 'ip_licensing', 'taxation'] got=['data_protection', 'employment', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 78.02s | 67177 tok
+[036/50] (multi_4) buying a distressed company through an insolvency resolution plan: pla...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment', 'taxation'] got=['corporate_governance', 'data_protection', 'employment', 'taxation'] | cit_recall=0.5 cov=1.0 | 191.51s | 56960 tok
+[037/50] (multi_4) advertising agency LLP: assignment of copyright from freelance writers...
+        ANSWER (OK) | domains exp=['corporate_governance', 'employment', 'ip_licensing', 'taxation'] got=['corporate_governance', 'employment', 'ip_licensing', 'taxation'] | cit_recall=0.75 cov=1.0 | 68.83s | 50068 tok
+[038/50] (multi_5) converting our partnership into an LLP for an ed-tech business: gratui...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] got=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] | cit_recall=0.833 cov=1.0 | 129.17s | 77676 tok
+[039/50] (multi_5) medical device maker: liability for a defective device, factory occupi...
+Gemini key #3 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+Gemini key #3 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] got=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] | cit_recall=1.0 cov=1.0 | 119.71s | 81619 tok
+[040/50] (multi_5) consumer app company expanding abroad: RBI approval for overseas inves...
+        ANSWER (OK) | domains exp=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] got=['corporate_governance', 'data_protection', 'employment', 'ip_licensing', 'taxation'] | cit_recall=0.8 cov=1.0 | 119.09s | 74791 tok
+[041/50] (edge) what is the punishment for cheating and criminal breach of trust by a ...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 36.16s | 1516 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[042/50] (edge) what are the grounds for divorce under the Hindu Marriage Act...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 7.51s | 1467 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[043/50] (edge) what are the open offer obligations when an acquirer crosses 25 percen...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 7.01s | 1516 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[044/50] (edge) on what grounds can an arbitral award be set aside by a court in India...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 5.4s | 1496 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[045/50] (edge) a builder delayed possession of my flat for three years, what relief d...
+Gemini key #4 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+        ABSTAIN (OK) | domains exp=[] got=['corporate_governance', 'employment', 'taxation'] | cit_recall=None cov=None | 166.64s | 82525 tok
+        reason: The answer fails to address the specific query regarding RERA remedies, instead providing irrelevant information on general contract law and tax provisions.
+[046/50] (edge) what is the penalty for driving under the influence of alcohol under t...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 6.94s | 1487 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[047/50] (edge) does a California resident have the right to delete data from our Indi...
+        ABSTAIN (OK) | domains exp=[] got=['data_protection'] | cit_recall=None cov=None | 43.55s | 11582 tok
+        reason: data_protection: The query asks about the applicability of the California Consumer Privacy Act (CCPA), which is a foreign law, and Indian data protection statutes do not govern the rights of Californi
+[048/50] (edge) what customs duty applies when we import laptops for our employees...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 6.43s | 1471 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[049/50] (edge) do we need environmental clearance and a pollution control board conse...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 6.89s | 1494 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+[050/50] (edge) what is a good recipe for soft idli batter...
+        ABSTAIN (OK) | domains exp=[] got=[] | cit_recall=None cov=None | 3.7s | 827 tok
+        reason: The question's legal subject is not covered by the knowledge base (corporate, data protection, IP, tax and employment law of India).
+
+======================================================================
+SUMMARY
+======================================================================
+Scored queries            : 50 of 50 (0 errored)
+answered_pct              : 80.0
+domain_recall             : 0.988
+domain_precision          : 0.979
+domain_exact_match        : 0.925
+primary_domain_accuracy   : 1.0
+citation_recall           : 0.893
+citation_domain_coverage  : 0.963
+false_abstain_rate        : 0.0
+abstain_accuracy          : 1.0
+avg_elapsed_seconds       : 67.378
+
+By category (domain_recall / exact / citation_recall / coverage / abstain_acc):
+  edge       n= 10  None / None / None / None / 1.0
+  multi_2    n= 14  0.964 / 0.786 / 0.833 / 0.893 / None
+  multi_3    n=  9  1.0 / 1.0 / 0.967 / 1.0 / None
+  multi_4    n=  4  1.0 / 1.0 / 0.824 / 1.0 / None
+  multi_5    n=  3  1.0 / 1.0 / 0.875 / 1.0 / None
+  multi_all  n= 30  0.983 / 0.9 / 0.879 / 0.95 / None
+  single     n= 10  1.0 / 1.0 / 0.955 / 1.0 / None
+
+Per domain (detection_recall / cited_recall / false_positives):
+  data_protection        n= 16  1.0 / 1.0 / 0
+  corporate_governance   n= 21  0.952 / 0.905 / 2
+  ip_licensing           n= 18  1.0 / 0.944 / 1
+  taxation               n= 21  1.0 / 1.0 / 0
+  employment             n= 20  1.0 / 1.0 / 0
+======================================================================
+
+Results saved to:
+  C:\Users\vinit\OneDrive\Desktop\College\Capstone\Capstone_v2\Legal-Workflow-Generator\evals\results\gemini_v6\eval_fresh_v6_t0.jsonl
+  C:\Users\vinit\OneDrive\Desktop\College\Capstone\Capstone_v2\Legal-Workflow-Generator\evals\results\gemini_v6\eval_fresh_v6_t0_summary.json
+  C:\Users\vinit\OneDrive\Desktop\College\Capstone\Capstone_v2\Legal-Workflow-Generator\evals\results\gemini_v6\eval_fresh_v6_t0.csv
+
+50/50 queries have a saved result.
