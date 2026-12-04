@@ -68,7 +68,9 @@ GROQ_MODEL = optional_env("GROQ_MODEL", "openai/gpt-oss-120b")
 # ─────────────────────────────────────────────
 # GEMINI_API_KEY may be a comma-separated list. Keys are tried in order; when a call fails or hits a
 # rate limit the next key is used (see agent/gemini_client.py). GEMINI_API_KEY stays the first key.
-GEMINI_API_KEYS = [k.strip() for k in require_env("GEMINI_API_KEY").split(",") if k.strip()]
+GEMINI_API_KEYS = [
+    k.strip() for k in require_env("GEMINI_API_KEY").split(",") if k.strip()
+]
 GEMINI_API_KEY = GEMINI_API_KEYS[0]
 GEMINI_MODEL = optional_env("GEMINI_MODEL", "models/gemini-3.1-flash-lite")
 
@@ -78,7 +80,9 @@ GEMINI_MODEL = optional_env("GEMINI_MODEL", "models/gemini-3.1-flash-lite")
 # Self-consistency resamples the domain classification prompt at temperature>0
 # and majority-votes across the samples. It's an uncertainty signal, not free —
 # each sample is an extra Gemini call — so it defaults off and is toggled here.
-SELF_CONSISTENCY_ENABLED = optional_env("SELF_CONSISTENCY_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+SELF_CONSISTENCY_ENABLED = optional_env(
+    "SELF_CONSISTENCY_ENABLED", "false"
+).strip().lower() in ("1", "true", "yes", "on")
 SELF_CONSISTENCY_SAMPLES = int(optional_env("SELF_CONSISTENCY_SAMPLES", "3"))
 
 # Domain classification: the deterministic KeywordDomainClassifier (TF-IDF
@@ -88,14 +92,31 @@ SELF_CONSISTENCY_SAMPLES = int(optional_env("SELF_CONSISTENCY_SAMPLES", "3"))
 #                    match at all (cheapest).
 #   "combine"      — Gemini is always called too, and cross-checked against
 #                    the keyword result (costs an LLM call on every query).
-DOMAIN_CLASSIFICATION_STRATEGY = optional_env("DOMAIN_CLASSIFICATION_STRATEGY", "llm_fallback")
+DOMAIN_CLASSIFICATION_STRATEGY = optional_env(
+    "DOMAIN_CLASSIFICATION_STRATEGY", "llm_fallback"
+)
 
 # Minimum summed TF-IDF score for the keyword classifier to count a domain as
 # "matched" at all, vs. reporting no match (score 0 means literally no
 # extracted term appeared in the query).
-DOMAIN_KEYWORD_MATCH_THRESHOLD = float(optional_env("DOMAIN_KEYWORD_MATCH_THRESHOLD", "0.0"))
+DOMAIN_KEYWORD_MATCH_THRESHOLD = float(
+    optional_env("DOMAIN_KEYWORD_MATCH_THRESHOLD", "0.0")
+)
 
 # In "combine" strategy, a keyword match at or above this score is trusted
 # over a disagreeing LLM answer; below it, the LLM wins the disagreement
 # (a single weak/coincidental keyword hit shouldn't outrank the LLM).
-DOMAIN_KEYWORD_STRONG_MATCH_THRESHOLD = float(optional_env("DOMAIN_KEYWORD_STRONG_MATCH_THRESHOLD", "0.3"))
+DOMAIN_KEYWORD_STRONG_MATCH_THRESHOLD = float(
+    optional_env("DOMAIN_KEYWORD_STRONG_MATCH_THRESHOLD", "0.3")
+)
+
+# ─────────────────────────────────────────────
+# RESPONSE CACHE (agent/response_cache.py)
+# ─────────────────────────────────────────────
+# Hardcoded on purpose: these are not read from the environment.
+# A successful /api/chat/stream generation is stored in Postgres (table `query_cache`). When the same
+# query arrives again, the stored stage events are replayed without calling any LLM.
+RESPONSE_CACHE_ENABLED = True
+# Pause (in seconds) before each replayed `stage` event, so a cached answer streams like a live run.
+# Total replay time is roughly this value times the number of pipeline stages (usually 5-8).
+RESPONSE_CACHE_REPLAY_DELAY_SECONDS = 7

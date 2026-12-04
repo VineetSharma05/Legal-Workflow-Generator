@@ -127,6 +127,20 @@ Run the fastapi server and frontend:
 python app.py
 ```
 
+### Response cache
+`/api/chat/stream` saves every successful generation to the Postgres table `query_cache`. A saved
+generation holds the query, the settings, each stage event, the final payload and the full final
+state with its trace. If the same query comes in again with the same provider, `top_k`,
+`verify_claims` and `as_of`, the saved stage events are replayed. No LLM is called, and the client
+receives the same events as on a live run. Two hardcoded constants in
+`legal_workflow_generator/config/values.py` control it:
+
+- `RESPONSE_CACHE_ENABLED`: turns the cache on or off.
+- `RESPONSE_CACHE_REPLAY_DELAY_SECONDS`: the pause before each replayed stage event.
+
+To clear the cache, run `TRUNCATE query_cache;`. Abstentions are cached like answers. Runs that
+hit an LLM outage are never stored.
+
 ## View Database Statistics
 Run the following command to view database statistics.
 

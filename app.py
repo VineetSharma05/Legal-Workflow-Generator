@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import json
 import logging
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -10,6 +11,8 @@ from pydantic import BaseModel
 
 # ── Pipeline imports ─────────────────────────────────────────────────────────
 import legal_workflow_generator.config.values  # noqa: F401 — loads .env
+from legal_workflow_generator.config.values import RESPONSE_CACHE_REPLAY_DELAY_SECONDS as REPLAY_DELAY
+from legal_workflow_generator.agent import response_cache
 from legal_workflow_generator.agent.graph import graph, run_workflow
 from legal_workflow_generator.agent.settings import RunSettings, build_config
 from legal_workflow_generator.rag.pipeline import RagPipeline
@@ -211,20 +214,45 @@ def chat_stream(req: ChatRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    key = response_cache.cache_key(req.query, provider=cfg.provider, top_k=cfg.top_k,
+                                   verify_claims=cfg.verify_claims, as_of=req.as_of)
+
+    def replay_generator(cached: dict):
+        # Same events as a live run, paced by a fixed delay; no LLM calls.
+        settings = _build_chat_payload({}, cfg)["settings"]
+        for event in cached["stage_events"]:
+            time.sleep(REPLAY_DELAY)
+            yield _sse("stage", response_cache.with_current_settings(event, settings))
+        yield _sse("done", response_cache.with_current_settings(cached["final_payload"], settings))
+
     def event_generator():
+        cached = response_cache.lookup(key)
+        if cached is not None:
+            yield from replay_generator(cached)
+            return
+
         acc_state: dict = {"query": req.query, "trace": []}
+        stage_events: list[dict] = []
         try:
             for chunk in graph.stream({"query": req.query}, config=raw_cfg, stream_mode="updates"):
                 for node_name, update in chunk.items():
                     if isinstance(update, dict):
                         acc_state.update(update)
                     partial = _build_chat_payload(acc_state, cfg)
-                    yield _sse("stage", {
+                    event = {
                         "node": node_name,
                         "pipeline": partial["pipeline"],
                         "trace": partial["trace"],
-                    })
-            yield _sse("done", _build_chat_payload(acc_state, cfg))
+                    }
+                    stage_events.append(event)
+                    yield _sse("stage", event)
+            final_payload = _build_chat_payload(acc_state, cfg)
+            if response_cache.is_cacheable(acc_state):
+                response_cache.store_in_background(
+                    key, query=req.query, settings=final_payload["settings"],
+                    stage_events=stage_events, final_payload=final_payload, final_state=acc_state,
+                )
+            yield _sse("done", final_payload)
         except Exception as e:
             yield _sse("error", {"detail": f"Pipeline error: {e}"})
 

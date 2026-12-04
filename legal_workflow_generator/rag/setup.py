@@ -101,6 +101,11 @@ def run():
     """)
     print("step 11c: Table 'domain_keywords' is ready")
 
+    # Saved /api/chat/stream generations (query, settings, stage events, final payload, trace).
+    from legal_workflow_generator.agent.response_cache import ensure_table as ensure_query_cache
+    ensure_query_cache(cur)
+    print("step 11d: Table 'query_cache' is ready")
+
     conn.commit()
     cur.close()
     conn.close()
