@@ -1,0 +1,524 @@
+%% Grounded or Fabricated? -- IEEE conference format (IEEEtran, 2-column).
+%% For an IEEE journal (e.g. IEEE Access uses its own template), change [conference] to [journal].
+%% Compile: pdflatex main && bibtex main && pdflatex main && pdflatex main   (or upload the folder to Overleaf)
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\sys}{\textsc{StatuteFlow}}
+\newcommand{\ci}[2]{{\scriptsize[$#1$,\,$#2$]}}
+
+\begin{document}
+
+\title{Grounded or Fabricated? Verified, Step-Level Statutory Citations for Multi-Statute Indian Compliance Workflows}
+
+\author{
+\IEEEauthorblockN{Vineet Anil Sharma}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Institution Name}\\
+City, India \\
+email@institution.edu}
+\and
+\IEEEauthorblockN{Co-author Name}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Institution Name}\\
+City, India \\
+email@institution.edu}
+\and
+\IEEEauthorblockN{Supervisor Name}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Institution Name}\\
+City, India \\
+email@institution.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+An Indian business answers to many statutes at once: data protection, company law, direct and indirect tax, labour law and intellectual property. Large language models (LLMs) will readily draft a compliance procedure for it, but the procedure is only worth something if each step points to the provision that actually requires it. We call this problem \emph{multi-statute compliance workflow generation} and release a benchmark for it: a corpus of 4,888 provisions from 56 Indian instruments with effective dates, including the Digital Personal Data Protection (DPDP) Act 2023 and Rules 2025, and 200 queries (170 answerable, 30 out of scope) with gold provision lists. Asked without retrieval, an LLM cited provisions that do not exist in 37 of 100 queries, and an independent LLM judge rated only 19.8\% of its claim--citation pairs as fully supported and 31.7\% as unsupported or invalid. Our pipeline, \sys{}, splits a question by legal domain, retrieves with hybrid lexical--dense search, lets an LLM grader choose the context, allows a step to cite only a provision it actually retrieved, and checks each step against the cited text before showing it. Over 200 queries it never cited a non-existent provision, the judge rated 0.8\% of its claim--citation pairs unsupported, and its provision recall was 0.862 on the main set (95\% CI 0.813--0.909), 0.243 above the strongest baseline, and 0.946 on queries written after the system was frozen. High recall, it turned out, depended on citing many provisions. A final filter that keeps one core provision per legal issue raised pooled precision from 0.156 to 0.529 but cost 0.156 in recall; we report both settings. All comparisons use paired bootstrap intervals, and we discuss what an LLM judge can and cannot tell us about faithfulness.
+\end{abstract}
+
+\begin{IEEEkeywords}
+legal informatics, retrieval-augmented generation, citation faithfulness, hallucination, regulatory compliance, Indian law, LLM agents
+\end{IEEEkeywords}
+
+%% ======================================================================
+\section{Introduction}
+%% ======================================================================
+
+Consider a founder who asks: ``We are launching an app that collects users' phone numbers. What do we need to do?'' A summary of the law does not help much. What the founder needs is a list of things to do, in order: give a notice before collecting data, get consent, name a grievance contact, report a breach within the deadline. Each item also has to point to the provision behind it, because that is how a lawyer, an auditor or a regulator will check it.
+
+Two features of Indian law make this harder than it sounds. Obligations are scattered: a single question about hiring a contractor can involve the Income-tax Act, the Central Goods and Services Tax (CGST) Act, contract-labour law and the Companies Act. And the law keeps changing. The DPDP Act 2023~\cite{dpdp2023} and its Rules~\cite{dpdprules2025} come into force in phases, and the Income-tax Act 1961 is being replaced by the Income-tax Act 2025.
+
+LLMs write such procedures fluently, and they invent the legal basis just as fluently. On US case law, general-purpose LLMs hallucinated on 58--88\% of verifiable questions~\cite{dahl2024fictions}, and commercial research tools built on retrieval still did so in more than 17\% of answers~\cite{magesh2025hallucination}. In a compliance procedure a made-up citation is worse than no citation. It can persuade a reader that a step is mandatory when it is not, or let the step that really is mandatory go unnoticed.
+
+We set out to see whether a system could produce multi-statute procedures in which \emph{every} cited provision exists, is in force on a given date and supports the step that cites it, and what that discipline costs in coverage. The paper makes four contributions:
+
+\begin{enumerate}
+\item \textbf{A task and a benchmark.} We define compliance workflow generation over Indian statutes and release a corpus of 4,888 provisions from 56 Acts, Rules, Regulations and Forms with effective dates, together with 200 queries (170 answerable, 30 out of scope) and their gold provision lists. 100 of the 170 answerable queries span more than one domain, and 50 queries were written after the system was frozen (Section~\ref{sec:task}).
+\item \textbf{Evidence that LLMs fabricate statutory citations.} Without retrieval, a current LLM cited non-existent provisions in 37\% of queries, and only 19.8\% of its claim--citation pairs were judged fully supported (Section~\ref{sec:faith}).
+\item \textbf{A pipeline whose citations are checked.} \sys{} splits the question by domain, retrieves with hybrid search and rank fusion, has a grader pick the context, lets steps cite only retrieved provisions and checks every step against the cited text. It never cited a non-existent provision, and it improved provision recall over the strongest baseline by 0.243 (95\% CI 0.178--0.311) (Sections~\ref{sec:system} and~\ref{sec:results}).
+\item \textbf{A measured precision--recall trade-off.} High recall in this task comes from citing many supporting provisions. We measure how much precision a citation filter buys and how much recall it costs, using two frozen versions of the system, and explain why exact-match precision understates citation quality (Section~\ref{sec:tradeoff}).
+\end{enumerate}
+
+Throughout, we give paired bootstrap confidence intervals~\cite{efron1993bootstrap,dror2018hitchhiker} and say which query sets each version saw during development. Section~\ref{sec:limits} sets out what our faithfulness measurements do not show.
+
+%% ======================================================================
+\section{Related Work}
+%% ======================================================================
+
+\textbf{Legal hallucination.} Dahl et al.~\cite{dahl2024fictions} profiled hallucination of general LLMs on US case law, and Magesh et al.~\cite{magesh2025hallucination} showed in a preregistered study that retrieval-augmented commercial tools still produce unsupported or misgrounded answers. Their definition, under which a hallucination includes a true statement attributed to a source that does not support it, is the one our verifier implements. Recent work moved to claim-level checking: PARCEL~\cite{parcel2026} labels individual legal claims as supported, refuted or not found and finds that plausible fabricated citations are the hardest case. HalluDetect~\cite{halludetect2025} studies hallucination in Indian consumer-grievance chatbots, not statutes.
+
+\textbf{Statutory and regulatory retrieval.} Benchmarks exist for Belgian statutes (BSARD~\cite{louis2022bsard}), US tax law (SARA~\cite{holzenberger2020sara}), contracts (LegalBench-RAG~\cite{pipitone2024legalbenchrag}) and financial regulation (ObliQA/RIRAG~\cite{gokhan2024obliqa}). Gokhan and Briscoe~\cite{gokhan2025nllp} show that retrieval degrades when an answer needs several passages, which is the normal case in our multi-domain queries. PrivaCI-Bench~\cite{privacibench2025} reports that naive retrieval can hurt on data-protection questions; we observe the same for single-pass retrieval on multi-domain queries (Section~\ref{sec:main}).
+
+\textbf{Indian legal NLP.} Most Indian resources are built around judgments: ILDC~\cite{malik2021ildc}, IL-TUR~\cite{joshi2024iltur} and NyayaRAG~\cite{nyayarag2025}. ILSIC~\cite{ilsic2026} maps layperson queries to statutes as classification. The closest system is a domain-partitioned hybrid RAG for Indian law~\cite{bits2026hybrid}, evaluated on 40 synthetic questions with an LLM judge, without provision-level gold labels, abstention or temporal handling. We extend this line with gold provision lists, out-of-scope queries, as-of-date filtering, a held-out set and step-level verification.
+
+\textbf{Faithfulness and corrective RAG.} Retrieval-augmented generation~\cite{lewis2020rag} conditions a generator on retrieved passages but does not by itself guarantee that the output follows them. ALCE~\cite{gao2023alce} measures citation precision and recall with NLI, FActScore~\cite{min2023factscore} decomposes text into atomic claims, and RAGAS~\cite{es2024ragas} and ARES~\cite{saadfalcon2024ares} automate RAG evaluation. Self-RAG~\cite{asai2024selfrag} and CRAG~\cite{yan2024crag} grade retrieved context and correct retrieval; our grader-driven context selection is in this family. Abstention is surveyed in~\cite{wen2025abstention}. Temporal validity of statutes has been treated as a hard retrieval constraint~\cite{prior2026temporal}; we apply the same idea through provision effective dates.
+
+\textbf{Where this work sits.} Most compliance systems we found take an artefact, such as a contract, a requirement or a data transfer, and return a verdict on whether it complies. We are not aware of published work that \emph{generates} an ordered procedure across several statutes with a checked citation at every step, or of any that evaluates this for Indian business law. The individual components of \sys{} will look familiar to readers of the RAG literature. What we add is the task, the resource, the guarantees on citations and a careful measurement of what those guarantees cost.
+
+%% ======================================================================
+\section{Task and Benchmark}\label{sec:task}
+%% ======================================================================
+
+\subsection{Task definition}
+Given a question $q$ and an as-of date $t$, a system returns either a refusal or a workflow $W=\langle s_1,\dots,s_n\rangle$. Each step $s_i$ is an action with a cited provision $c_i\in\mathcal{P}_t$, where $\mathcal{P}_t$ is the set of corpus provisions in force on $t$. A workflow is \emph{faithful} if every $c_i$ exists in $\mathcal{P}_t$ and its text entails $s_i$. The set of cited provisions $C(W)=\{c_i\}$ is compared with the gold list. A system should refuse questions that fall outside Indian business law (out of scope) and answer the rest. All experiments use $t=$ 15 October 2026.
+
+\subsection{Corpus}
+The corpus contains 4,888 provisions from 56 instruments in five domains (Table~\ref{tab:corpus}). Each provision has a stable identifier (e.g.\ \texttt{dpdp\_act\_2023\_sec\_8}), its statute, chapter, title, full text with sub-clauses, a plain-English summary, keywords, a penalty flag and an effective date. Sections make up 4,337 provisions; the rest are Rules (246), Forms (163), Model Standing Orders (50), Schedules (36) and Regulations (34). Provisions have a median length of 109 words (mean 262). Instruments were taken from official gazette and ministry texts and split at section or rule level.
+
+\begin{table}[t]
+\centering
+\caption{Corpus by domain.}
+\label{tab:corpus}
+\begin{tabular}{lrrl}
+\toprule
+Domain & Prov. & Instr. & Examples \\
+\midrule
+Data protection & 157 & 12 & DPDP Act \& Rules, IT Act \\
+Corporate governance & 654 & 5 & Companies Act, LLP Act \\
+IP and licensing & 399 & 5 & Copyright, Patents, Trade Marks \\
+Taxation & 2,196 & 11 & Income-tax 1961/2025, CGST \\
+Employment & 1,482 & 24 & Labour codes, ESI, PoSH \\
+\midrule
+Total & 4,888 & 56 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Query sets}
+Table~\ref{tab:queries} summarises the three query sets. Each answerable query has a gold list of the provisions a complete answer must cite (2.38--3.02 on average), and the domains it spans. Multi-domain queries require between two and five domains. Each set contains 10 out-of-scope queries (e.g.\ foreign law, non-legal requests, a partnership-deed question outside the corpus) that should be refused.
+
+We used the \emph{main} set (100 queries) throughout development. \emph{Held-out A} (50) was written after an early version was frozen. We later looked at its failures while designing v5 and v6, so it is held out only for the earlier versions. \emph{Held-out B} (50) was written after v6 was frozen and checked against the other sets for overlap; it is the clean test set for v6. For v7 no set is fully clean, because we compared its selection prompts on saved v6 outputs from all three sets (Section~\ref{sec:tradeoff}).
+
+\begin{table}[t]
+\centering
+\caption{Query sets. Ans.\ = answerable; OOS = out of scope; Gold = mean gold provisions per answerable query.}
+\label{tab:queries}
+\begin{tabular}{lrrrrr}
+\toprule
+Set & Ans. & Single & Multi & OOS & Gold \\
+\midrule
+Main & 90 & 50 & 40 & 10 & 2.38 \\
+Held-out A & 40 & 10 & 30 & 10 & 3.02 \\
+Held-out B & 40 & 10 & 30 & 10 & 2.88 \\
+\midrule
+Total & 170 & 70 & 100 & 30 & 2.66 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Metrics}\label{sec:metrics}
+\textbf{Provision recall} is the share of a query's gold provisions that the final answer cites, averaged over answerable queries; a refusal scores 0. \textbf{Citation precision} is pooled over answerable queries: the number of cited gold provisions divided by the number of cited provisions. Both use exact identifier match, so a correct citation outside the gold list counts against precision (Section~\ref{sec:tradeoff}). \textbf{Invalid citations} count cited identifiers absent from the corpus. \textbf{Abstention} is the number of out-of-scope queries refused, and \textbf{false refusals} the number of answerable queries refused. \textbf{Faithfulness} is measured by an LLM judge that labels each claim--citation pair as entailed, partial, unsupported or invalid-ID. Confidence intervals are 95\% percentile bootstrap intervals with 10,000 resamples (seed 0); differences between systems are paired by query.
+
+%% ======================================================================
+\section{The \sys{} Pipeline}\label{sec:system}
+%% ======================================================================
+
+\sys{} is a graph of LLM and retrieval nodes implemented with LangGraph~\cite{langgraph} (Fig.~\ref{fig:arch}). All LLM calls use structured output schemas.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3.2mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize, minimum width=26mm, minimum height=5.5mm, fill=white},
+  wbox/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize, minimum width=22mm, minimum height=5mm, fill=gray!8},
+  arr/.style={-{Stealth[length=1.6mm]}, thin}]
+\node[box] (q) {Question $q$, as-of date $t$};
+\node[box, below=of q] (cls) {Classify: intent, scope,\\ domains (LLM + retrieval)};
+\node[box, right=6mm of cls, minimum width=16mm] (abs) {Refuse};
+\node[wbox, below=5mm of cls] (plan) {Planner: focus, aspects,\\ suggested provisions};
+\node[wbox, below=of plan] (ret) {Hybrid search per aspect\\ + rank fusion (date filter)};
+\node[wbox, below=of ret] (sel) {Grader selects context\\ (pool of 20)};
+\node[wbox, below=of sel] (gen) {Generate steps; citations\\ restricted to selected IDs};
+\node[wbox, below=of gen] (ver) {Claim check: entailment\\ + numeric consistency};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners, fit=(plan)(ver), inner sep=2mm, label={[font=\scriptsize, align=center]left:one worker\\per domain\\in parallel}] (w) {};
+\end{scope}
+\node[box, below=5mm of ver] (grd) {Groundedness \& answerability\\ graders; core-citation filter (v7)};
+\node[box, below=of grd] (out) {Workflow with verified citations};
+\draw[arr] (q) -- (cls);
+\draw[arr] (cls) -- node[above, font=\tiny]{OOS} (abs);
+\draw[arr] (cls) -- (plan);
+\draw[arr] (plan) -- (ret);
+\draw[arr] (ret) -- (sel);
+\draw[arr] (sel) -- (gen);
+\draw[arr] (gen) -- (ver);
+\draw[arr] (ver) -- (grd);
+\draw[arr] (grd) -- (out);
+\draw[arr] (grd.east) -| node[right, font=\tiny, pos=0.7]{ungrounded} (abs.south);
+\end{tikzpicture}
+\caption{\sys{} pipeline. Per-domain workers (shaded) run in parallel; their verified steps are merged into one workflow.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Classification and scope}
+An intent classifier first rejects non-legal requests. A resolver maps statute names and abbreviations in the question to corpus instruments, and an LLM, given a short guide describing what each domain covers, assigns the question to one or more of the five domains. Questions about foreign law or subjects outside the corpus are refused at this stage.
+
+\subsection{Per-domain workers}
+Each selected domain gets its own worker. In a single shared candidate list the large domains crowd out the small ones, and taxation alone accounts for 45\% of the corpus.
+
+\textbf{Planning.} An LLM rewrites the question into a focused domain query, up to a few \emph{aspects} (sub-questions), and up to eight provisions it expects to be relevant. Suggestions are resolved against the corpus; unresolvable ones are discarded, so the planner cannot introduce an invalid identifier.
+
+\textbf{Retrieval.} For each aspect, BM25~\cite{robertson2009bm25} retrieves 300 candidates within the domain, and each candidate is scored as $0.3\,\hat s_{\text{BM25}}+0.7\,s_{\cos}$, where $\hat s_{\text{BM25}}$ is the max-normalised BM25 score and $s_{\cos}$ the cosine similarity of 768-dimensional \texttt{all-mpnet-base-v2} embeddings stored in pgvector~\cite{pgvector}. The ranked lists of all aspects (plus a list restricted to any statute named in the question) are merged with shallow reciprocal rank fusion~\cite{cormack2009rrf} ($k=2$, top 6 of each list), so a provision ranked high for one aspect beats one ranked in the middle everywhere. Provisions whose effective date is after $t$ are removed.
+
+\textbf{Context selection.} An LLM grader reads the top 20 fused candidates and selects those the question needs, in order of importance, similar in spirit to corrective RAG~\cite{yan2024crag}. Selected and resolved planner suggestions form the generation context (\texttt{cover\_suggested}).
+
+\textbf{Constrained generation.} The generator writes its steps into a schema in which the citation field is an enumeration of the identifiers in the context. A step therefore cannot cite a provision that was not retrieved, and so cannot cite one that does not exist. The zero invalid-citation rate we report later is a property of the design, not a lucky outcome of the test set.
+
+\textbf{Claim check.} Each step cites one provision. An LLM entailment call labels every step against the text of its cited provision (up to 4,000 characters, taken from the passages that overlap the step most) as \emph{entailed}, \emph{partial} or \emph{unsupported}. Unsupported steps are dropped; partial steps are kept and flagged to the user. Numbers in a step (deadlines, thresholds, amounts) must also appear in the cited text; otherwise an entailed verdict is downgraded to partial, never the reverse.
+
+\subsection{Answer-level grading and refusal}
+After the workers finish, a groundedness grader and an answerability grader judge the merged answer. A failed grade triggers at most one regeneration. If the answer is still judged ungrounded, \sys{} keeps only the steps labelled entailed by the claim check (\texttt{ground\_fallback}) and refuses only if none remain.
+
+\subsection{Core-citation filter (v7)}
+By v6 the answers were complete but long, often citing fifteen provisions (Section~\ref{sec:tradeoff}). Version v7 adds one more LLM call. It lists the legal issues in the question and, for each issue, keeps the primary provision that creates the obligation, plus a second one only when the question asks about two aspects. Definitions, penalty sections and powers of authorities are left out. The grader's first choice in each domain is always kept, and a step whose citation is removed is dropped.
+
+\subsection{Version history}
+We built the system in steps and measured each on the main set (Table~\ref{tab:history}): a starting pipeline (P0); planner suggestions (P1); prompt rules, statute-restricted search, use of original statutory wording and a scope check (P2); grader-driven context selection (v4); passage-overlap snippets, a longer verification window, the domain guide, refusal when no domain applies and stricter grading (v5); a cap of eight planner suggestions, guaranteed inclusion of resolved suggestions and the grounding fallback (v6); and the core-citation filter (v7).
+
+%% ======================================================================
+\section{Experimental Setup}
+%% ======================================================================
+
+\textbf{Models.} Every system uses \texttt{gemini-3.1-flash-lite} as its generator, at temperature 0. We chose a small, inexpensive model on purpose: if the results hold up, it should be because of the pipeline and not because of model scale. Faithfulness is judged by a different and larger model, \texttt{gemini-3.5-flash}, also at temperature 0.
+
+\textbf{Baselines.} (i)~\emph{LLM, names only}: the generator answers from its own knowledge and names provisions in free text, which we map to corpus identifiers. (ii)~\emph{LLM, IDs given}: the same, but the prompt explains the identifier scheme and lists the statute prefixes. Names that match a statute but not a section in the corpus count as invalid. (iii)~\emph{Single-pass RAG (BM25)} and (iv)~\emph{single-pass RAG (hybrid)}: one retrieval over the whole corpus (top 8, the same number of provisions the pipeline generates from) followed by one generation call, without grading, verification or abstention. (v)~\emph{Hybrid RAG + abstain}: (iv) with an instruction to refuse when the context is insufficient.
+
+\textbf{Protocol.} Each system was run once per query. To see how much a single run can be trusted, we repeated v4 at temperature 0.2: recall moved from 0.776 to 0.787, and 79 of the 90 per-query scores did not change. API failures were retried until they succeeded, so no query was dropped.
+
+%% ======================================================================
+\section{Results}\label{sec:results}
+%% ======================================================================
+
+\subsection{Main comparison}\label{sec:main}
+
+\begin{table*}[t]
+\centering
+\caption{Main set (90 answerable, 10 out-of-scope queries). Recall with 95\% bootstrap CI; precision pooled; Cit.\ = mean citations per answered query; Invalid = cited IDs absent from the corpus (all 100 queries); OOS = out-of-scope queries refused; False ref.\ = answerable queries refused.}
+\label{tab:main}
+\begin{tabular}{lcccccccc}
+\toprule
+System & Recall & Single & Multi & Precision & Cit. & Invalid & OOS & False ref. \\
+\midrule
+LLM, names only & 0.619 \ci{0.555}{0.684} & 0.620 & 0.619 & 0.360 & 4.0 & 28 & 0/10 & 0 \\
+LLM, IDs given & 0.571 \ci{0.498}{0.640} & 0.570 & 0.572 & 0.395 & 3.4 & 63 & 0/10 & 0 \\
+Single-pass RAG (BM25) & 0.319 \ci{0.248}{0.391} & 0.470 & 0.130 & 0.222 & 2.9 & 39 & 0/10 & 0 \\
+Single-pass RAG (hybrid) & 0.440 \ci{0.367}{0.514} & 0.610 & 0.228 & 0.297 & 2.8 & 8 & 0/10 & 0 \\
+Hybrid RAG + abstain & 0.436 \ci{0.362}{0.510} & 0.620 & 0.205 & 0.397 & 2.4 & 12 & 10/10 & 11 \\
+\midrule
+\sys{} v5 & 0.816 \ci{0.762}{0.866} & 0.850 & 0.773 & 0.221 & 8.6 & 0 & 10/10 & 2 \\
+\sys{} v6 (recall-oriented) & \textbf{0.862} \ci{0.813}{0.909} & \textbf{0.870} & \textbf{0.853} & 0.144 & 14.0 & 0 & 10/10 & 1 \\
+\sys{} v7 (precision-oriented) & 0.703 \ci{0.637}{0.767} & 0.740 & 0.657 & \textbf{0.441} & 3.6 & 0 & 10/10 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:main} compares the baselines with three frozen versions of \sys{}.
+
+The weakest systems in the table are the single-pass retrieval baselines, and they are weak for a specific reason. Hybrid RAG reaches 0.610 recall on single-domain queries but only 0.228 on multi-domain ones. Even before generation, its retriever finds only half of the gold provisions in its top 20 (recall@20 of 0.509). One query embedding cannot stand for a question that spans tax, labour and company law, and the larger domains push the smaller ones out of the candidate list. We were surprised that the LLM with no retrieval did better on these questions (0.619). It is not held back by a poor context, but, as the next section shows, it pays for that freedom with invented citations.
+
+Giving each domain its own worker roughly doubles multi-domain recall, to 0.853 for v6. Paired by query, v6 beats the strongest baseline (LLM, names only) by 0.243 \ci{0.178}{0.311} and single-pass hybrid RAG by 0.422 \ci{0.342}{0.502}. The precision-oriented v7 also beats both, by 0.084 \ci{0.020}{0.149} and 0.263 \ci{0.177}{0.351}.
+
+Refusal behaves differently too. When we told single-pass RAG to refuse if its context was insufficient, it refused all 10 out-of-scope queries, but it also refused 11 of the 90 answerable ones. \sys{} refuses every out-of-scope query on the main set and wrongly refuses only one or two answerable ones. The difference comes from where the decision is made: \sys{} decides scope with a classifier before retrieval, and after retrieval it refuses only when no step survives verification.
+
+\subsection{Faithfulness}\label{sec:faith}
+
+\begin{table}[t]
+\centering
+\caption{Claim--citation pairs on the 90 answerable main-set queries, labelled by the independent judge (\texttt{gemini-3.5-flash}), in \%. Bad = answered queries with at least one unsupported or invalid pair.}
+\label{tab:faith}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+System & Pairs & Ent. & Part. & Unsup. & Inv. & Bad \\
+\midrule
+LLM, IDs given & 398 & 19.8 & 48.5 & 16.8 & 14.8 & 66.7 \\
+Single-pass RAG & 370 & 82.2 & 16.5 & 0.5 & 0.8 & 4.5 \\
+Hybrid RAG + abstain & 279 & 81.4 & 17.2 & 1.4 & 0.0 & 5.3 \\
+\midrule
+\sys{} v6 & 1,265 & 76.8 & 22.5 & 0.8 & 0.0 & 7.9 \\
+\sys{} v7 & 338 & 65.7 & 33.1 & 1.2 & 0.0 & 4.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:faith} shows how the judge labelled each pair of a claim and its cited provision. For the LLM without retrieval the picture is poor. Only 19.8\% of its pairs are fully entailed, 16.8\% cite a real provision that does not support the claim, and 14.8\% cite a provision that does not exist. Two answers in three contain at least one such step. The invented identifiers are not random strings. They follow the corpus naming scheme and point to plausible section numbers, which is what makes this kind of hallucination hard to catch by eye~\cite{parcel2026}. Over the 100 main-set queries, 37 answers contain at least one invalid citation, 63 distinct identifiers in all. Retrieval removes most of the problem but not all of it: single-pass RAG still cites 8 identifiers that are not in the corpus, because nothing prevents the model from writing an identifier it never retrieved.
+
+In \sys{} that failure cannot occur, because the generator chooses only among retrieved identifiers. Across all 600 pipeline answers in Tables~\ref{tab:main} and~\ref{tab:heldout} (v5 to v7, three sets) there is not a single invalid citation. The claim check then deals with what remains. Over the three query sets it labelled 2,817 v6 steps: 80.6\% entailed, 16.5\% partial (kept and flagged) and 2.9\% unsupported (dropped). The v7 rates are almost the same (80.4\%, 16.7\%, 2.9\%), which is expected, since the v7 filter runs after the check.
+
+These internal figures come from the generator model checking its own work, so they cannot be compared with the baselines. For that comparison we ran the independent judge on the final v6 and v7 answers for the main set (Table~\ref{tab:faith}). It found no invalid identifiers. It rated 0.8\% of v6 pairs unsupported (95\% CI 0.3--1.5\% for unsupported and invalid together) and 1.2\% of v7 pairs (0.3--2.4\%), against 31.7\% (25.3--38.7\%) for the LLM without retrieval. v6 makes more than three times as many claims as the retrieval baselines and still keeps the same low unsupported rate.
+
+One result we did not expect is that the judge labels more pipeline pairs as \emph{partial}: 22.5\% for v6 and 33.1\% for v7, against about 17\% for the baselines. A partial pair is usually a step that adds a detail, such as a deadline, an actor or a condition, that the single cited provision does not contain; the detail often comes from a second provision that the step does not cite. For v7 we can trace the cause to the core-citation filter. Within v6's own answers, steps citing the provisions that v7 later keeps are 70.0\% entailed, while steps citing the provisions it removes are 79.2\% entailed. The filter keeps the broad sections that create obligations and removes the narrow procedural provisions that match a step's detail most closely. Precision against the gold list and strict support for each step therefore pull in opposite directions. Letting a step cite two provisions would probably satisfy both.
+
+We also checked how stable the judge is. 290 claim--provision pairs appear word for word in both the v6 and the v7 answers and were judged in different batches. The judge gave the same verdict to 267 of them (92.1\%).
+
+\subsection{Development history}
+
+\begin{table}[t]
+\centering
+\caption{Development history on the main set. Temp.\ = generator temperature (d = API default). P2 ran at the default temperature and is not strictly comparable.}
+\label{tab:history}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lp{3.5cm}crr}
+\toprule
+Ver. & Change & Temp. & Recall & OOS \\
+\midrule
+P0 & starting pipeline & 0 & 0.603 & 9/10 \\
+P1 & + planner suggestions & 0 & 0.647 & 8/10 \\
+P2 & + prompt rules, statute search, scope check & d & 0.651 & 10/10 \\
+v4 & + grader context selection & 0 & 0.776 & 10/10 \\
+v5 & + overlap snippets, domain guide & 0 & 0.816 & 10/10 \\
+v6 & + suggestion coverage, fallback & 0 & 0.862 & 10/10 \\
+v7 & + core-citation filter & 0 & 0.703 & 10/10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:history} shows how recall changed along the way. The biggest single jump, 0.125, came from letting a grader choose the context. Looking at failures, we kept finding the right provision ranked somewhere in the top 20, only to be cut off by a fixed top-$k$. The v5 changes were mostly about the verifier. It had been removing correct citations because the sentence that supported them lay outside the slice of text the verifier was shown. In v6 we went after the two causes of misses that remained: provisions the planner named correctly but the grader passed over, and correct answers that an over-strict groundedness grade refused. Paired by query, v6 improves on v5 by 0.046 \ci{0.005}{0.092} on the main set, with 14 queries better and 4 worse. The grounding fallback was triggered on two main-set queries and rescued one answer.
+
+\subsection{Generalisation to held-out queries}
+
+\begin{table}[t]
+\centering
+\caption{Held-out sets (40 answerable, 10 OOS each). Recall with 95\% CI; P = pooled precision. $^\dagger$Set inspected while designing this version.}
+\label{tab:heldout}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llcccc}
+\toprule
+Set & Ver. & Recall & P & OOS & F.ref. \\
+\midrule
+\multirow{3}{*}{Held-out A} & v5$^\dagger$ & 0.858 \ci{0.783}{0.925} & 0.265 & 9/10 & 0 \\
+ & v6$^\dagger$ & 0.895 \ci{0.832}{0.949} & 0.166 & 10/10 & 0 \\
+ & v7$^\dagger$ & 0.765 \ci{0.684}{0.842} & 0.595 & 10/10 & 0 \\
+\midrule
+\multirow{2}{*}{Held-out B} & v6 & \textbf{0.946} \ci{0.896}{0.988} & 0.167 & 9/10 & 0 \\
+ & v7$^\dagger$ & 0.774 \ci{0.687}{0.854} & 0.667 & 9/10 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:heldout} reports the held-out sets. Since held-out B was written after v6 was frozen, v6's recall of 0.946 \ci{0.896}{0.988} on it is our best estimate of how the system generalises; for 35 of the 40 answerable queries the answer cites every gold provision. Recall is higher here than on the main set, which is not surprising: the main set collected the hard queries we kept returning to during development. The weakness that remains is domain classification. The predicted set of domains matches the gold set exactly for 78\% of main-set queries and 80\% of held-out-B queries, and when a domain is missed, all of its provisions are lost with it. One out-of-scope query in held-out B, about a partnership firm, falls outside the corpus, yet both v6 and v7 answered it with loosely related company-law provisions.
+
+\subsection{The precision--recall trade-off}\label{sec:tradeoff}
+
+v6 gets its high recall by citing a lot: 14 to 16 provisions per answered query, when the gold lists hold 2.4 to 3.0. Pooled precision is therefore only 0.144--0.167. When we sorted v6's citations, 16\% were gold, 37\% were other provisions of a statute on the gold list (usually definitions, procedural rules and penalty sections), 42\% came from other statutes in a correct domain, and 6\% fell in a domain the gold list does not include. Most of the non-gold citations are relevant supporting material rather than mistakes, and all of them passed the entailment check. Measured by exact match against a short gold list, precision is a lower bound on citation quality.
+
+Still, a procedure that cites fifteen provisions is tiring to review. So we built v7, whose filter keeps the provisions that create each obligation. Before running anything end to end, we compared four filter designs offline on the saved v6 outputs for all 170 answerable queries (Fig.~\ref{fig:pr}). Keeping the grader's top two picks in each domain gave precision 0.466 at recall 0.731. A strict prompt that selects by legal issue gave 0.595 at 0.725. The same prompt, with each domain's top grader pick added back, gave 0.537 at 0.754; this is the one we chose. A lenient prompt that also allowed companion provisions gave 0.450 at 0.772.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\columnwidth, height=5.2cm,
+  xlabel={Citation precision (pooled)}, ylabel={Provision recall},
+  xmin=0.1, xmax=0.65, ymin=0.68, ymax=0.92,
+  grid=major, grid style={gray!20},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  legend style={font=\tiny, at={(0.98,0.98)}, anchor=north east},
+]
+\addplot[only marks, mark=*, mark size=2.2pt, black] coordinates {(0.156,0.890) (0.529,0.734)};
+\addlegendentry{Frozen runs (v6, v7)}
+\addplot[only marks, mark=o, mark size=2.2pt, gray] coordinates {(0.466,0.731) (0.595,0.725) (0.537,0.754) (0.450,0.772)};
+\addlegendentry{Offline filter variants}
+\node[font=\tiny, anchor=west] at (axis cs:0.165,0.890) {v6};
+\node[font=\tiny, anchor=north] at (axis cs:0.529,0.729) {v7};
+\node[font=\tiny, anchor=east] at (axis cs:0.460,0.731) {top-2};
+\node[font=\tiny, anchor=west] at (axis cs:0.600,0.725) {strict};
+\node[font=\tiny, anchor=south] at (axis cs:0.537,0.758) {chosen};
+\node[font=\tiny, anchor=south] at (axis cs:0.450,0.776) {lenient};
+\end{axis}
+\end{tikzpicture}
+\caption{Precision--recall operating points over all 170 answerable queries. Filled: end-to-end runs; hollow: filter designs simulated on saved v6 outputs.}
+\label{fig:pr}
+\end{figure}
+
+Run end to end, v7 raised pooled precision over the 170 answerable queries from 0.156 to 0.529 and lowered recall from 0.890 to 0.734. The paired recall differences against v6 are $-0.159$ \ci{-0.216}{-0.107} on the main set, $-0.130$ \ci{-0.198}{-0.066} on held-out A and $-0.172$ \ci{-0.245}{-0.104} on held-out B. The offline estimate (0.537, 0.754) came close to what we observed, which suggests the selection call behaves consistently. Most of the lost recall comes from gold lists that pair an Act section with the Rule that implements it, such as DPDP Act s.~8 with DPDP Rules r.~7, or an old Income-tax Act provision with its 2025 successor. The filter keeps one primary provision per issue, while the gold list asks for both. On held-out B the selection call failed on 4 queries because of API errors, and those answers kept all their citations.
+
+We do not think either version is simply better. They are two settings of the same system for different readers. Someone preparing a checklist for a lawyer to review will want v6's coverage, and someone who only needs the controlling provision will prefer v7. Switching between the two per query, or ranking citations instead of filtering them, are the obvious next steps.
+
+\subsection{Error analysis}
+Before changing anything for v6, we went through the 63 gold provisions that v5 had missed on the development sets. Most fell into three groups: 40 were never retrieved into the grader's top-20 pool, 16 were in the context but the generator did not cite them, and 5 were lost because the answer was refused. v6 recovered 24 of the 63 (7, 13 and 4 from the three groups) and lost 8 that v5 had found. In other words, the changes fixed most of the selection and refusal failures but did little for retrieval. We then tried alternative fusion settings on the saved candidate lists. The best of them raised the number of gold provisions inside the top-20 pool only from 279 to 282 of 333, so reordering the candidates we already had would not help much. The provisions that never reach the pool are often rules, forms or schedules that implement a section and share few words with the question. A link from each section to the rules that implement it seems the most promising fix.
+
+\subsection{Cost}
+The pipeline is far slower than a single LLM call. A v6 answer takes a median of 60~s and about 31.7k tokens (v7: 63~s and 29.1k tokens), where the LLM-only baseline makes one call. Even so, every run in this paper used the free tier of a small model, and evaluating one version on all 200 queries takes roughly 6 million tokens.
+
+%% ======================================================================
+\section{Limitations}\label{sec:limits}
+%% ======================================================================
+
+\textbf{Judge validity.} Faithfulness is judged by an LLM from the same model family as the generator. LLM judges favour their own generations~\cite{panickssery2024selfpref} and show other biases~\cite{zheng2023judge}, and legal judges in particular over-accept unsupported claims~\cite{parcel2026}. The invalid-citation counts are exact corpus look-ups and do not depend on the judge, but the entailment rates do. A human audit of a stratified claim sample with inter-annotator agreement, and a judge from a different model family, are needed before the entailment figures can be taken at face value. The pipeline was judged on the main set only, which was used during development; its held-out answers have not been judged.
+
+\textbf{Gold labels and scale.} Queries and gold lists were written by the authors, who are not lawyers, and no legal expert has reviewed them. With 200 queries the benchmark is a diagnostic set, not a large-scale benchmark. Gold lists are short and exact-match scoring penalises correct citations outside them, which makes precision a lower bound.
+
+\textbf{Tuning leakage.} The main set and held-out A were used during development. Held-out B is clean for v6 but not for v7, whose selection prompt was compared on saved v6 outputs of all sets.
+
+\textbf{Single model and single runs.} All results use one generator at temperature 0 and one run per query. We did not compare against stronger generators or against an end-to-end CRAG or Self-RAG implementation. Hosted model versions can change over time; we record model identifiers and run dates in manifests.
+
+\textbf{Legal correctness.} \sys{} produces provision-grounded procedures, not legal advice. Verified citations show that each step is supported by the text of a provision in force; they do not show that the procedure is complete or that it applies to a particular business.
+
+%% ======================================================================
+\section{Conclusion}
+%% ======================================================================
+
+This paper introduced multi-statute compliance workflow generation for Indian business law, along with a date-annotated corpus of 4,888 provisions and 200 queries with gold provision lists. Left to itself, an LLM invented statutory citations in more than a third of our queries. \sys{} cannot cite a provision it did not retrieve, checks every step against the text it cites, and still reaches a provision recall of 0.862 on the development set and 0.946 on queries written after it was frozen, while refusing out-of-scope questions. We also found that in this task recall and citation precision trade off sharply, and we measured two settings of the system on either side of that trade-off. Three things come next: checking the faithfulness judge against human and expert annotation, linking sections to the rules that implement them, and growing the benchmark with more held-out and adversarial queries.
+
+\section*{Data and Code Availability}
+The corpus, the three query sets with gold lists, all prompts, system code, run manifests and per-query outputs will be released at [repository URL / DOI].
+
+\section*{Acknowledgment}
+[Acknowledgements.] An LLM-based coding assistant was used during software development and for drafting parts of this manuscript; all results were computed from logged system outputs and checked by the authors.
+
+%% References are embedded so the paper compiles from this one file. Entries marked VERIFY were found by
+%% web search and must be checked against the publisher's page (authors, title, venue) before submission.
+\begin{thebibliography}{99}
+
+\bibitem{dpdp2023}
+Government of India, ``The Digital Personal Data Protection Act, 2023 (No.~22 of 2023),'' \emph{Gazette of India}, Ministry of Law and Justice, 2023.
+
+\bibitem{dpdprules2025}
+Ministry of Electronics and Information Technology, ``Digital Personal Data Protection Rules, 2025,'' \emph{Gazette of India}, 2025.
+
+\bibitem{dahl2024fictions}
+M.~Dahl, V.~Magesh, M.~Suzgun, and D.~E. Ho, ``Large legal fictions: Profiling legal hallucinations in large language models,'' \emph{J. Legal Anal.}, vol.~16, no.~1, pp.~64--93, 2024.
+
+\bibitem{magesh2025hallucination}
+V.~Magesh, F.~Surani, M.~Dahl, M.~Suzgun, C.~D. Manning, and D.~E. Ho, ``Hallucination-free? {A}ssessing the reliability of leading {AI} legal research tools,'' \emph{J. Empirical Legal Stud.}, vol.~22, no.~2, pp.~216--242, 2025.
+
+\bibitem{efron1993bootstrap}
+B.~Efron and R.~J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+
+\bibitem{dror2018hitchhiker}
+R.~Dror, G.~Baumer, S.~Shlomov, and R.~Reichart, ``The hitchhiker's guide to testing statistical significance in natural language processing,'' in \emph{Proc. 56th Annu. Meeting Assoc. Comput. Linguistics (ACL)}, 2018, pp.~1383--1392.
+
+% VERIFY
+\bibitem{parcel2026}
+``{PARCEL}: Claim-level verification of legal citations,'' in \emph{Proc. Int. Conf. Artif. Intell. Law (ICAIL)}, 2026, arXiv:2610.10971.
+
+% VERIFY
+\bibitem{halludetect2025}
+``{HalluDetect}: Detecting, mitigating, and benchmarking hallucinations in conversational systems in the legal domain,'' in \emph{Proc. Conf. Empirical Methods Natural Lang. Process.: Industry Track}, 2025.
+
+\bibitem{louis2022bsard}
+A.~Louis and G.~Spanakis, ``A statutory article retrieval dataset in {F}rench,'' in \emph{Proc. 60th Annu. Meeting Assoc. Comput. Linguistics (ACL)}, 2022, pp.~6789--6803.
+
+\bibitem{holzenberger2020sara}
+N.~Holzenberger, A.~Blair-Stanek, and B.~Van~Durme, ``A dataset for statutory reasoning in tax law entailment and question answering,'' in \emph{Proc. Natural Legal Lang. Process. Workshop (NLLP)}, 2020.
+
+\bibitem{pipitone2024legalbenchrag}
+N.~Pipitone and G.~Houir~Alami, ``{LegalBench-RAG}: A benchmark for retrieval-augmented generation in the legal domain,'' arXiv:2408.10343, 2024.
+
+\bibitem{gokhan2024obliqa}
+T.~Gokhan, K.~Wang, I.~Gurevych, and T.~Briscoe, ``{RIRAG}: Regulatory information retrieval and answer generation,'' arXiv:2409.05677, 2024.
+
+% VERIFY title
+\bibitem{gokhan2025nllp}
+T.~Gokhan and T.~Briscoe, ``Grounded answers from multi-passage regulations,'' in \emph{Proc. Natural Legal Lang. Process. Workshop (NLLP)}, 2025.
+
+% VERIFY
+\bibitem{privacibench2025}
+``{PrivaCI-Bench}: Evaluating privacy with contextual integrity and legal compliance,'' arXiv:2502.17041, 2025.
+
+\bibitem{malik2021ildc}
+V.~Malik, R.~Sanjay, S.~K. Nigam, K.~Ghosh, S.~K. Guha, A.~Bhattacharya, and A.~Modi, ``{ILDC} for {CJPE}: {I}ndian legal documents corpus for court judgment prediction and explanation,'' in \emph{Proc. 59th Annu. Meeting Assoc. Comput. Linguistics (ACL)}, 2021, pp.~4046--4062.
+
+\bibitem{joshi2024iltur}
+A.~Joshi, S.~Paul, A.~Sharma, P.~Goyal, S.~Ghosh, and A.~Modi, ``{IL-TUR}: Benchmark for {I}ndian legal text understanding and reasoning,'' in \emph{Proc. 62nd Annu. Meeting Assoc. Comput. Linguistics (ACL)}, 2024.
+
+% VERIFY
+\bibitem{nyayarag2025}
+``{NyayaRAG}: Realistic legal judgment prediction with {RAG} under the {I}ndian common law system,'' arXiv:2508.00709, 2025.
+
+% VERIFY
+\bibitem{ilsic2026}
+``{ILSIC}: Mapping layperson queries to {I}ndian statutes,'' arXiv:2602.00881, 2026.
+
+% VERIFY
+\bibitem{bits2026hybrid}
+``Domain-partitioned hybrid retrieval-augmented generation for {I}ndian law,'' arXiv:2602.23371, 2026.
+
+\bibitem{lewis2020rag}
+P.~Lewis \emph{et~al.}, ``Retrieval-augmented generation for knowledge-intensive {NLP} tasks,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~33, 2020, pp.~9459--9474.
+
+\bibitem{gao2023alce}
+T.~Gao, H.~Yen, J.~Yu, and D.~Chen, ``Enabling large language models to generate text with citations,'' in \emph{Proc. Conf. Empirical Methods Natural Lang. Process. (EMNLP)}, 2023, pp.~6465--6488.
+
+\bibitem{min2023factscore}
+S.~Min \emph{et~al.}, ``{FActScore}: Fine-grained atomic evaluation of factual precision in long form text generation,'' in \emph{Proc. Conf. Empirical Methods Natural Lang. Process. (EMNLP)}, 2023, pp.~12076--12100.
+
+\bibitem{es2024ragas}
+S.~Es, J.~James, L.~Espinosa-Anke, and S.~Schockaert, ``{RAGAs}: Automated evaluation of retrieval augmented generation,'' in \emph{Proc. 18th Conf. Eur. Chapter Assoc. Comput. Linguistics: Syst. Demonstrations}, 2024, pp.~150--158.
+
+\bibitem{saadfalcon2024ares}
+J.~Saad-Falcon, O.~Khattab, C.~Potts, and M.~Zaharia, ``{ARES}: An automated evaluation framework for retrieval-augmented generation systems,'' in \emph{Proc. Conf. North Amer. Chapter Assoc. Comput. Linguistics (NAACL)}, 2024, pp.~338--354.
+
+\bibitem{asai2024selfrag}
+A.~Asai, Z.~Wu, Y.~Wang, A.~Sil, and H.~Hajishirzi, ``{Self-RAG}: Learning to retrieve, generate, and critique through self-reflection,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
+\bibitem{yan2024crag}
+S.-Q. Yan, J.-C. Gu, Y.~Zhu, and Z.-H. Ling, ``Corrective retrieval augmented generation,'' arXiv:2401.15884, 2024.
+
+\bibitem{wen2025abstention}
+B.~Wen, J.~Yao, S.~Feng, C.~Xu, Y.~Tsvetkov, B.~Howe, and L.~L. Wang, ``Know your limits: A survey of abstention in large language models,'' \emph{Trans. Assoc. Comput. Linguistics}, vol.~13, 2025.
+
+% VERIFY first names and title
+\bibitem{prior2026temporal}
+Prior, Schultz, and Grabmair, ``Temporal validity as a hard constraint in statutory question answering,'' in \emph{Proc. Int. Conf. Artif. Intell. Law (ICAIL)}, 2026, arXiv:2605.23497.
+
+\bibitem{langgraph}
+LangChain, Inc., ``{LangGraph}: Building stateful, multi-actor applications with {LLMs},'' 2025. [Online]. Available: \url{https://github.com/langchain-ai/langgraph}
+
+\bibitem{robertson2009bm25}
+S.~Robertson and H.~Zaragoza, ``The probabilistic relevance framework: {BM25} and beyond,'' \emph{Found. Trends Inf. Retr.}, vol.~3, no.~4, pp.~333--389, 2009.
+
+\bibitem{pgvector}
+A.~Kane, ``pgvector: Open-source vector similarity search for {P}ostgres,'' 2025. [Online]. Available: \url{https://github.com/pgvector/pgvector}
+
+\bibitem{cormack2009rrf}
+G.~V. Cormack, C.~L.~A. Clarke, and S.~B\"{u}ttcher, ``Reciprocal rank fusion outperforms {C}ondorcet and individual rank learning methods,'' in \emph{Proc. 32nd Int. ACM SIGIR Conf. Res. Develop. Inf. Retr.}, 2009, pp.~758--759.
+
+\bibitem{panickssery2024selfpref}
+A.~Panickssery, S.~R. Bowman, and S.~Feng, ``{LLM} evaluators recognize and favor their own generations,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2024.
+
+\bibitem{zheng2023judge}
+L.~Zheng \emph{et~al.}, ``Judging {LLM}-as-a-judge with {MT-Bench} and {Chatbot Arena},'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS) Datasets Benchmarks Track}, 2023.
+
+\end{thebibliography}
+
+\end{document}
