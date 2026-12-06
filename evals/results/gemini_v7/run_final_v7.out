@@ -1,0 +1,9 @@
+2026-12-04 12:14:00 pipeline_v7_t0 attempt 1
+2026-12-04 14:12:23 pipeline_v7_t0 exit 0
+2026-12-04 14:12:28 fresh_v7_t0 attempt 1
+2026-12-04 15:14:16 fresh_v7_t0 exit 0
+2026-12-04 15:14:19 fresh2_v7_t0 attempt 1
+2026-12-04 15:58:01 fresh2_v7_t0 exit 75
+2026-12-04 15:58:39 fresh2_v7_t0 attempt 2
+2026-12-04 16:40:38 fresh2_v7_t0 exit 0
+2026-12-04 16:40:38 ALL DONE

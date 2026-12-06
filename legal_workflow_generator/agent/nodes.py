@@ -17,6 +17,7 @@ import contextvars
 import datetime
 import json
 import logging
+import os
 import random
 import re
 import threading
@@ -104,7 +105,7 @@ _RETRYABLE = ("429", "500", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "overloa
 
 
 def _llm(schema: type[T] | str, system: str, user: str | None = None, grader: bool = False,
-         max_retries: int = 5) -> T | str:
+         max_retries: int | None = None) -> T | str:
     """The one LLM boundary: routed to the run's provider, rate limited, retried on 429/5xx.
 
     Structured:  _llm(Schema, system, user) -> Schema instance (raises StructuredOutputError on a bad reply).
@@ -120,7 +121,7 @@ def _llm(schema: type[T] | str, system: str, user: str | None = None, grader: bo
             if schema is None:
                 return call(system, user or "")
             return call(system, user or "", schema=schema)
-    return _with_retries(provider, once, max_retries)
+    return _with_retries(provider, once, max_retries or LLM_MAX_RETRIES)
 
 
 # Number of LLM calls that finally failed (after retries) in this process. Some stages deliberately carry on
@@ -136,10 +137,15 @@ def _note_failure(msg: str) -> None:
         LLM_FAILURES["last"] = msg[:300]
 
 
-def _with_retries(provider: str, fn, max_retries: int = 5):
+# Attempts per LLM call (each attempt already tries every Gemini key). LLM_MAX_RETRIES raises it for long runs
+# during API overload; it changes only how long a call keeps trying, never what the model is asked.
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "5"))
+
+
+def _with_retries(provider: str, fn, max_retries: int | None = None):
     """Run fn(), retrying on 429/5xx with backoff. Raises LLMUnavailable when quota/overload persists."""
     try:
-        return _with_retries_inner(provider, fn, max_retries)
+        return _with_retries_inner(provider, fn, max_retries or LLM_MAX_RETRIES)
     except Exception as e:  # noqa: BLE001 - counted, then re-raised unchanged
         _note_failure(f"{type(e).__name__}: {e}")
         raise
@@ -158,7 +164,7 @@ def _with_retries_inner(provider: str, fn, max_retries: int):
             if retryable and attempt < max_retries - 1:
                 limiter.retries += 1
                 m = re.search(r"retry in ([\d.]+)s", msg)
-                time.sleep(min(float(m.group(1)) + 1 if m else 2 ** attempt + random.random(), 90))
+                time.sleep(min(float(m.group(1)) + 1 if m else 2 ** min(attempt, 5) + random.random(), 90))
                 continue
             if retryable:
                 raise LLMUnavailable(f"{provider} unavailable after {max_retries} attempts: {msg[:120]}") from e
@@ -1173,6 +1179,12 @@ def _domain_worker(domain: str, search_q: str, user_q: str, rag, multi: bool = F
                 docs = _keep_selected(docs, picked, suggested, window_ids)
                 res.docs = [Provision.from_dict(d) for d in docs]
                 res.key_ids = picked
+                res.top_pick = picked[0] if picked else ""
+                if s.cover_suggested:
+                    # v6: the planner's suggestions that made it into the context are also marked as needed, so the
+                    # generator writes a step for each one its text supports (the claim check still applies)
+                    have = {d.get("provision_id") for d in docs}
+                    res.key_ids = list(dict.fromkeys(picked + [i for i in suggested if i in have]))
                 trace.append(f"{_el(t0)}[{domain}] grade → {res.grade}: {res.reason}")
                 trace.append(f"{_el(t0)}[{domain}] select → {picked} ({len(docs)} docs kept)")
             elif docs:
@@ -1265,6 +1277,64 @@ def _stitch_sections(query: str, results: list, as_of: str = "") -> str:
     ])
 
 
+CORE_PROMPT = """Question: {q}
+
+A draft answer cites the provisions below, grouped by legal area. Under each provision are the steps it supports.
+
+{blocks}
+
+Choose the PRIMARY provisions a lawyer would cite for this question:
+1. List the distinct issues the question asks about (one per separate thing asked; a question about one topic
+   is one issue).
+2. For each issue, pick the one provision that itself creates the duty, right, condition, prohibition, liability,
+   procedure or consequence asked about. Add a second provision for an issue only if the question explicitly
+   asks about two aspects of it that sit in different provisions (for example both the duty and its penalty, or
+   both the condition and the time limit).
+Leave out: definitions (unless the question asks what something means or who is covered), provisions that only
+support, repeat or apply the primary one, general penalty or offence sections the question did not ask about,
+rule-making and government powers, and provisions about a different kind of entity or situation.
+Use only identifiers from the list above.
+
+Reply ONLY with JSON: {{"issues": [{{"issue": "...", "provisions": ["<identifier>"]}}]}}"""
+
+
+def _core_select(query: str, results: list) -> list | None:
+    """settings.core_citations (v7): one LLM call over the whole draft answer that keeps, per issue the question
+    raises, the provision that is its legal basis plus its implementing rule / replacing law. Returns the kept ids,
+    or None when the call fails or keeps nothing (the caller then leaves the answer unchanged)."""
+    blocks, cited = [], {}
+    for r in results:
+        if not r.steps:
+            continue
+        titles = {d.get("provision_id"): d.get("title") or "" for d in r.docs}
+        by = {}
+        for st in r.steps:
+            by.setdefault(st.provision_id, []).append(st.action)
+            cited[st.provision_id.lower()] = st.provision_id
+        lines = [f"## {_DOMAIN_LABELS[r.domain]}"]
+        for pid, acts in by.items():
+            lines.append(f"[{pid}] {titles.get(pid, '')}")
+            lines += [f"   - {a[:220]}" for a in acts[:3]]
+        blocks.append("\n".join(lines))
+    if not cited:
+        return None
+    try:
+        raw = _llm("You are a senior Indian corporate lawyer. Reply in JSON only.",
+                   CORE_PROMPT.format(q=query, blocks="\n\n".join(blocks)))
+        issues = _parse_json(raw).get("issues") or []
+    except LLMUnavailable:
+        return None
+    except Exception:  # noqa: BLE001 - unparseable reply: keep the answer as it is
+        return None
+    keep = []
+    for it in issues:
+        for pid in (it.get("provisions") or []) if isinstance(it, dict) else []:
+            canon = cited.get(re.sub(r"[\s\[\]\"'`]", "", str(pid)).lower())
+            if canon and canon not in keep:
+                keep.append(canon)
+    return keep or None
+
+
 def domain_pipeline(state: AgentState, config: RunnableConfig = None) -> AgentState:
     use_settings(config)
     rag = _get_rag_pipeline()
@@ -1294,6 +1364,26 @@ def domain_pipeline(state: AgentState, config: RunnableConfig = None) -> AgentSt
         state["all_domains"] = [d for d in state.get("all_domains") or [] if d not in gone]
         state["trace"].append(f"domain_pipeline → dropped unconfirmed domain(s) {sorted(gone)}: "
                               f"suggested only by the LLM classifier and nothing relevant was retrieved")
+
+    if current_settings().core_citations and any(r.steps for r in results):
+        keep = _core_select(user_q, results)
+        if keep is None:
+            state["trace"].append("core_citations → no usable selection; answer kept as generated")
+        else:
+            # the grader's first pick in each domain (its "most important" provision) is always kept as well
+            kept = set(keep) | {r.top_pick for r in results if r.top_pick}
+            n_before = sum(len(r.steps) for r in results)
+            for r in results:
+                r.steps = [st for st in r.steps if st.provision_id in kept]
+                r.cited = list(dict.fromkeys(st.provision_id for st in r.steps))
+            emptied = {r.domain for r in results if r.grade == "sufficient" and not r.steps}
+            if emptied and len(emptied) < len(results):
+                # the selection judged this legal area not needed for the question: drop it rather than show an
+                # empty section (the same way unconfirmed domains are dropped above)
+                results = [r for r in results if r.domain not in emptied]
+                state["all_domains"] = [d for d in state.get("all_domains") or [] if d not in emptied]
+            state["trace"].append(f"core_citations → kept {keep} ({sum(len(r.steps) for r in results)} of "
+                                  f"{n_before} steps){'; dropped ' + str(sorted(emptied)) if emptied else ''}")
 
     seen, all_docs = set(), []
     for r in results:
@@ -1442,9 +1532,37 @@ def grade_answerability(state: AgentState) -> AgentState:
     return state
 
 
+def _entailed_only(state: AgentState) -> bool:
+    """settings.ground_fallback (v6): rebuild the answer from the steps the claim checker marked "entailed" (no
+    summary bullets, no partly supported steps). Returns False when no such step exists."""
+    results = []
+    for d in state.get("domain_results") or []:
+        r = DomainResult(**{k: v for k, v in d.items() if k in DomainResult.__dataclass_fields__})
+        r.steps = [Step(**st) if isinstance(st, dict) else st for st in r.steps]
+        r.steps = [st for st in r.steps if st.verdict == "entailed"]
+        r.summary, r.not_covered = [], ""
+        r.cited = list(dict.fromkeys(st.provision_id for st in r.steps))
+        results.append(r)
+    if not any(r.steps for r in results):
+        return False
+    state["answer"] = _stitch_sections(state["query"], results, as_of=state.get("as_of", ""))
+    state["citations"] = list(dict.fromkeys(c for r in results for c in r.cited))
+    have = {d.get("provision_id", "") for d in state["retrieved_docs"]}
+    state["verified_citations"] = [c for c in state["citations"] if c in have]
+    state["domain_results"] = [r.to_dict() | {"docs": d.get("docs", [])}
+                               for r, d in zip(results, state.get("domain_results") or [])]
+    return True
+
+
 def grade_parallel(state: AgentState, config: RunnableConfig = None) -> AgentState:
     use_settings(config)
-    g_upd, g_line = _groundedness(state)      # the only LLM call; answerability is pure code
+    g_upd, g_line = _groundedness(state)
+    if g_upd.get("groundedness_grade") == "not_grounded" and current_settings().ground_fallback             and _entailed_only(state):
+        # one sentence the grader could not ground used to refuse the whole answer; instead keep only the steps
+        # each individually entailed by their cited text, and grade that answer again
+        state["trace"].append(g_line)
+        g_upd, g_line = _groundedness(state)
+        g_line = "ground_fallback → kept entailed steps only; " + g_line
     a_upd, a_line = _answerability(state)
     state.update(g_upd)
     state.update(a_upd)

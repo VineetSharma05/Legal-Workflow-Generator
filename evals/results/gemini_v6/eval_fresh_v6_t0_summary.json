@@ -1,0 +1,164 @@
+{
+  "summary": {
+    "provider": "gemini",
+    "model": "models/gemini-3.1-flash-lite",
+    "as_of": "2026-10-15",
+    "tag": "fresh_v6_t0",
+    "options": {
+      "suggest_provisions": "true",
+      "select_context": "true",
+      "snippet_mode": "overlap",
+      "verify_chars": "4000",
+      "domain_guide": "true",
+      "none_abstain": "true",
+      "strict_grade": "true",
+      "suggest_cap": "8",
+      "cover_suggested": "true",
+      "ground_fallback": "true"
+    },
+    "tokens": 1620936,
+    "total": 50,
+    "scored": 50,
+    "errored": 0,
+    "overall": {
+      "n": 50,
+      "domain_recall": 0.988,
+      "domain_precision": 0.979,
+      "domain_exact_match": 0.925,
+      "primary_domain_accuracy": 1.0,
+      "citation_recall": 0.893,
+      "citation_domain_coverage": 0.963,
+      "answered_pct": 80.0,
+      "false_abstain_rate": 0.0,
+      "abstain_accuracy": 1.0,
+      "avg_elapsed_seconds": 67.378
+    },
+    "by_category": {
+      "edge": {
+        "n": 10,
+        "domain_recall": null,
+        "domain_precision": null,
+        "domain_exact_match": null,
+        "primary_domain_accuracy": null,
+        "citation_recall": null,
+        "citation_domain_coverage": null,
+        "answered_pct": 0.0,
+        "false_abstain_rate": null,
+        "abstain_accuracy": 1.0,
+        "avg_elapsed_seconds": 29.023
+      },
+      "multi_2": {
+        "n": 14,
+        "domain_recall": 0.964,
+        "domain_precision": 0.941,
+        "domain_exact_match": 0.786,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.833,
+        "citation_domain_coverage": 0.893,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 67.939
+      },
+      "multi_3": {
+        "n": 9,
+        "domain_recall": 1.0,
+        "domain_precision": 1.0,
+        "domain_exact_match": 1.0,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.967,
+        "citation_domain_coverage": 1.0,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 90.634
+      },
+      "multi_4": {
+        "n": 4,
+        "domain_recall": 1.0,
+        "domain_precision": 1.0,
+        "domain_exact_match": 1.0,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.824,
+        "citation_domain_coverage": 1.0,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 111.87
+      },
+      "multi_5": {
+        "n": 3,
+        "domain_recall": 1.0,
+        "domain_precision": 1.0,
+        "domain_exact_match": 1.0,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.875,
+        "citation_domain_coverage": 1.0,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 122.657
+      },
+      "multi_all": {
+        "n": 30,
+        "domain_recall": 0.983,
+        "domain_precision": 0.972,
+        "domain_exact_match": 0.9,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.879,
+        "citation_domain_coverage": 0.95,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 86.077
+      },
+      "single": {
+        "n": 10,
+        "domain_recall": 1.0,
+        "domain_precision": 1.0,
+        "domain_exact_match": 1.0,
+        "primary_domain_accuracy": 1.0,
+        "citation_recall": 0.955,
+        "citation_domain_coverage": 1.0,
+        "answered_pct": 100.0,
+        "false_abstain_rate": 0.0,
+        "abstain_accuracy": null,
+        "avg_elapsed_seconds": 49.634
+      }
+    },
+    "per_domain": {
+      "data_protection": {
+        "n": 16,
+        "detection_recall": 1.0,
+        "cited_recall": 1.0,
+        "false_positive_detections": 0
+      },
+      "corporate_governance": {
+        "n": 21,
+        "detection_recall": 0.952,
+        "cited_recall": 0.905,
+        "false_positive_detections": 2
+      },
+      "ip_licensing": {
+        "n": 18,
+        "detection_recall": 1.0,
+        "cited_recall": 0.944,
+        "false_positive_detections": 1
+      },
+      "taxation": {
+        "n": 21,
+        "detection_recall": 1.0,
+        "cited_recall": 1.0,
+        "false_positive_detections": 0
+      },
+      "employment": {
+        "n": 20,
+        "detection_recall": 1.0,
+        "cited_recall": 1.0,
+        "false_positive_detections": 0
+      }
+    },
+    "complete": true
+  },
+  "errors": []
+}

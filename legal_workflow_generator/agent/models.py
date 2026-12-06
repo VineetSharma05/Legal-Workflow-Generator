@@ -102,6 +102,7 @@ class DomainResult:
     not_covered: str = ""
     cited: list = field(default_factory=list)           # list[str] provision ids
     key_ids: list = field(default_factory=list)         # list[str] provisions marked as needed by _grade_select
+    top_pick: str = ""                                  # the grader's first (most important) pick
     verification: str = "off"                           # off | ok | skipped (checker unavailable/unparseable)
     error: str = ""
 

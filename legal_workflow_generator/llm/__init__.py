@@ -51,13 +51,49 @@ def groq_chat_model(temperature: float = 0.0) -> ChatGroq:
     )
 
 
-def structured_llm(schema: type[T], temperature: float | None = None, provider: str = "gemini") -> Runnable:
-    """Runnable that returns {"raw", "parsed", "parsing_error"} for `schema`, on "gemini" or "groq"."""
+_ROTATING = None
+
+
+def _rotating_client():
+    global _ROTATING
+    if _ROTATING is None:
+        from legal_workflow_generator.agent.gemini_client import RotatingGeminiClient
+        _ROTATING = RotatingGeminiClient()
+    return _ROTATING
+
+
+class _GeminiStructured:
+    """Structured output for Gemini through the key-rotating client (agent/gemini_client.py), so these calls get
+    the same key rotation, request timeout, run temperature (GEMINI_TEMPERATURE) and usage counting as every other
+    Gemini call. A LangChain ChatGoogleGenerativeAI model holds only the first key, so a long run stopped at that
+    key's daily quota. Returns the same {"raw", "parsed", "parsing_error"} dict as with_structured_output."""
+
+    def __init__(self, schema: type[T], temperature: float | None = None):
+        self.schema, self.temperature = schema, temperature
+
+    def invoke(self, messages):
+        system = "\n\n".join(m.content for m in messages if isinstance(m, SystemMessage))
+        user = "\n\n".join(m.content for m in messages if not isinstance(m, SystemMessage))
+        config = {"response_mime_type": "application/json",
+                  "response_json_schema": self.schema.model_json_schema()}
+        if system:
+            config["system_instruction"] = system
+        if self.temperature is not None:
+            config["temperature"] = self.temperature
+        response = _rotating_client().models.generate_content(model=GEMINI_MODEL, contents=user, config=config)
+        raw = response.text or ""
+        try:
+            return {"raw": raw, "parsed": self.schema.model_validate_json(raw), "parsing_error": None}
+        except Exception as e:  # noqa: BLE001
+            return {"raw": raw, "parsed": None, "parsing_error": e}
+
+
+def structured_llm(schema: type[T], temperature: float | None = None, provider: str = "gemini"):
+    """Object with .invoke(messages) returning {"raw", "parsed", "parsing_error"} for `schema`."""
     if provider == "groq":
         model = groq_chat_model(0.0 if temperature is None else temperature)
-    else:
-        model = chat_model(temperature)
-    return model.with_structured_output(schema, method="json_schema", include_raw=True)
+        return model.with_structured_output(schema, method="json_schema", include_raw=True)
+    return _GeminiStructured(schema, temperature)
 
 
 def invoke_structured(llm: Runnable, system: str, user: str) -> BaseModel:

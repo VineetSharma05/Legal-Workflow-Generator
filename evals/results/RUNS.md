@@ -8,6 +8,12 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 
 | Run (file stem) | Folder | Temperature | Pipeline | Recall | Out-of-scope refused | Answerable refused |
 |---|---|---|---|---|---|---|
+| `eval_pipeline_v7_t0` | `gemini_v7/` | 0 | v7: v6 + core_citations (one selection call keeps the legal-basis provision per issue) | 0.703 | 10/10 | 1 |
+| `eval_fresh_v7_t0` | `gemini_v7/` | 0 | v7 on held-out #1 | 0.765 | 10/10 | 0 |
+| `eval_fresh2_v7_t0` | `gemini_v7/` | 0 | v7 on held-out #2 (the selection prompt was tuned on saved v6 answers of all three sets) | 0.774 | 9/10 | 1 |
+| `eval_pipeline_v6_t0` | `gemini_v6/` | 0 | v6: v5 + suggest_cap=8, cover_suggested, ground_fallback (merged dev code) | **0.862** | 10/10 | 1 |
+| `eval_fresh_v6_t0` | `gemini_v6/` | 0 | v6 on held-out #1. **Not held-out for v6**: v6 was designed from v5's misses on it | 0.895 | 10/10 | 0 |
+| `eval_fresh2_v6_t0` | `gemini_v6/` | 0 | v6 on **held-out #2** (`evals/fresh_queries_v2.py`, `--test-set fresh2`; 40 answerable), written after v6 was frozen | 0.946 | 9/10 | 0 |
 | `eval_pipeline_v5_t0` | `gemini_v5/` | 0 | v5: v4 + overlap snippets, verify_chars=4000, domain guide, none_abstain, strict_grade | **0.816** | 10/10 | 2 |
 | `eval_fresh_v5_t0` | `gemini_v5/` | 0 | v5 on the 50 held-out queries. **Not held-out for v5**: v5 was designed after studying v4's failures on them | 0.858 | 9/10 | 0 |
 | `eval_dev_v5` / `eval_dev_v4_rerun` | `gemini_v5/` | 0 | v5 and a same-day v4 rerun on the 64 dev queries (`evals/dev_queries.txt`) | 0.754 / 0.703 | - | 2 / 1 |
@@ -19,7 +25,26 @@ Only runs at **temperature 0** are comparable with each other and with the basel
 | `eval_pipeline_suggest` / `_r2` | `gemini_v2/` | 0 | planner suggestions on | 0.647 | 8/10 | 2 |
 | `eval_pipeline_base` | `gemini_v2/` | 0 | starting pipeline | 0.603 | 9/10 | 3 |
 
+v6 vs v5, paired recall difference on the same answerable queries: main +0.046 [+0.005, +0.092] (better 14,
+worse 4); held-out #1 +0.038 [−0.033, +0.113] (better 7, worse 4). v6 cites more provisions (citation precision
+main 0.221 → 0.144) and uses about 25-30% more tokens.
+
+v7 trades recall for citation precision: main 0.144 → 0.441, held-out #1 0.166 → 0.595, held-out #2 0.167 → 0.667;
+over all 170 answerable queries precision 0.156 → 0.529 and recall 0.890 → 0.734 (v7 − v6 recall: main −0.159
+[−0.216, −0.107], held-out #1 −0.130 [−0.198, −0.066], held-out #2 −0.172 [−0.245, −0.104]). On held-out #2 the
+selection call failed for 4 queries (API errors), which then kept all their citations. Details:
+`reports/v5 to v7 results report.pdf`.
+
+Independent faithfulness judge (`models/gemini-3.5-flash`, same prompt and scoring as the baselines) on the final
+steps of the main set, 90 answerable queries (`evals/judge_pipeline_runs.py`; `gemini_v6/judged_v6_main.jsonl`,
+`gemini_v7/judged_v7_main.jsonl`): v6 1,265 claim-citation pairs, entailed 76.8%, partial 22.5%, unsupported 0.8%,
+invalid ID 0%; v7 338 pairs, 65.7% / 33.1% / 1.2% / 0%. LLM only on the same queries: 19.8% / 48.5% / 16.8% / 14.8%.
+Held-out sets not judged (`judged_v6_fresh2.jsonl` holds 4 queries from a stopped run).
+
 Other folders and files:
+
+- `gemini_v6/run_final_v6.sh`, `run_fresh2_v6.sh`: the runners used for the v6 runs (wait for the API, resume after
+  stops, `LLM_MAX_RETRIES=30`); `*.log` / `run_*.out` are their logs.
 
 - `dev/`: three runs on a 64-query development set (54 queries v3 scored below 1.0 plus 10 random controls),
   default temperature: `dev_base` (v3 rerun, 0.599), `dev_select` (selector v1, 0.611), `dev_select2`

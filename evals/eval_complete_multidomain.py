@@ -703,9 +703,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--resume", action="store_true", help="Keep saved rows of this tag and run the rest.")
     parser.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
                         help="Extra RunSettings option, e.g. --option top_k=8 (repeatable).")
-    parser.add_argument("--test-set", choices=["main", "fresh"], default="main",
+    parser.add_argument("--test-set", choices=["main", "fresh", "fresh2"], default="main",
                         help="main: the 100 development/test queries; fresh: the 50 held-out queries in "
-                             "evals/fresh_queries.py, written after v4 was frozen.")
+                             "evals/fresh_queries.py, written after v4 was frozen; fresh2: 50 more held-out "
+                             "queries in evals/fresh_queries_v2.py, written after v6 was frozen.")
     parser.add_argument("--queries-file", default=None,
                         help="Run only the queries listed in this file (one query text per line, exact match).")
     parser.add_argument("--summary", action="store_true", help="Only summarise the saved rows of --tag.")
@@ -720,6 +721,9 @@ if __name__ == "__main__":
     if args.test_set == "fresh":
         from fresh_queries import TEST_QUERIES as _FRESH
         TEST_QUERIES = _FRESH
+    elif args.test_set == "fresh2":
+        from fresh_queries_v2 import TEST_QUERIES as _FRESH2
+        TEST_QUERIES = _FRESH2
     if args.validate:
         sys.exit(validate())
 

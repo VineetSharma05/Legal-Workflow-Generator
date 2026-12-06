@@ -1,0 +1,286 @@
+
+=== v6_main: 100 queries -> gemini_v6/judged_v6_main.jsonl
+Judge model: models/gemini-3.5-flash
+[001/100] 3 pairs
+[002/100] 5 pairs
+[003/100] 3 pairs
+[004/100] 6 pairs
+[005/100] 6 pairs
+[006/100] 5 pairs
+[007/100] 4 pairs
+[008/100] 3 pairs
+[009/100] 3 pairs
+[010/100] 5 pairs
+[011/100] 3 pairs
+[012/100] 9 pairs
+[013/100] 3 pairs
+[014/100] 11 pairs
+[015/100] 10 pairs
+[016/100] 6 pairs
+[017/100] 4 pairs
+[018/100] 11 pairs
+[019/100] 2 pairs
+[020/100] 28 pairs
+Gemini key #1 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[021/100] 1 pairs
+[022/100] 1 pairs
+[023/100] 6 pairs
+[024/100] 2 pairs
+[025/100] 7 pairs
+[026/100] 4 pairs
+Gemini key #2 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[027/100] 6 pairs
+[028/100] 12 pairs
+[029/100] 3 pairs
+[030/100] 23 pairs
+[031/100] 4 pairs
+[032/100] 13 pairs
+[033/100] 6 pairs
+[034/100] 8 pairs
+[035/100] 9 pairs
+[036/100] 7 pairs
+[037/100] 7 pairs
+[038/100] 9 pairs
+[039/100] 9 pairs
+[040/100] 0 pairs
+[041/100] 10 pairs
+[042/100] 9 pairs
+[043/100] 5 pairs
+[044/100] 16 pairs
+[045/100] 8 pairs
+[046/100] 8 pairs
+[047/100] 6 pairs
+[048/100] 11 pairs
+[049/100] 6 pairs
+Gemini key #3 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[050/100] 12 pairs
+[051/100] 13 pairs
+[052/100] 19 pairs
+[053/100] 12 pairs
+[054/100] 15 pairs
+[055/100] 3 pairs
+[056/100] 8 pairs
+[057/100] 10 pairs
+[058/100] 20 pairs
+[059/100] 9 pairs
+[060/100] 10 pairs
+[061/100] 24 pairs
+[062/100] 14 pairs
+[063/100] 13 pairs
+[064/100] 20 pairs
+[065/100] 15 pairs
+[066/100] 15 pairs
+[067/100] 21 pairs
+[068/100] 4 pairs
+[069/100] 13 pairs
+Gemini key #4 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[070/100] 15 pairs
+[071/100] 24 pairs
+[072/100] 29 pairs
+[073/100] 22 pairs
+[074/100] 26 pairs
+[075/100] 13 pairs
+[076/100] 30 pairs
+[077/100] 28 pairs
+[078/100] 35 pairs
+[079/100] 19 pairs
+[080/100] 30 pairs
+[081/100] 8 pairs
+[082/100] 27 pairs
+[083/100] 61 pairs
+[084/100] 36 pairs
+[085/100] 31 pairs
+[086/100] 25 pairs
+[087/100] 29 pairs
+[088/100] 57 pairs
+[089/100] 65 pairs
+Gemini key #5 failed ([WinError 10054] An existing connection was forcibly closed by the remote host); trying next key
+Gemini key #6 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #7 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #8 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #9 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #10 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #11 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #12 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #13 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #14 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #15 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #16 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #17 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #18 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #19 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #20 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #21 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #22 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #23 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #24 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #25 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #26 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #27 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #28 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #2 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #1 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #3 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #4 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #5 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #6 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #7 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #8 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #9 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #10 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #11 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #12 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #13 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #14 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #15 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #16 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #17 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #18 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #19 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #20 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #21 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #22 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #23 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #24 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #25 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #26 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #27 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #28 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #2 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #1 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #3 failed ([Errno 11001] getaddrinfo failed); trying next key
+Gemini key #4 failed ([Errno 11001] getaddrinfo failed); trying next key
+[090/100] 39 pairs
+[091/100] 0 pairs
+[092/100] 0 pairs
+[093/100] 0 pairs
+[094/100] 0 pairs
+[095/100] 0 pairs
+[096/100] 0 pairs
+[097/100] 0 pairs
+[098/100] 0 pairs
+[099/100] 0 pairs
+[100/100] 0 pairs
+
+judged_v6_main: 100/100 saved.
+
+=== v7_main: 100 queries -> gemini_v7/judged_v7_main.jsonl
+Gemini key #5 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+Judge model: models/gemini-3.5-flash
+[001/100] 2 pairs
+[002/100] 2 pairs
+[003/100] 2 pairs
+[004/100] 2 pairs
+[005/100] 2 pairs
+[006/100] 2 pairs
+[007/100] 1 pairs
+[008/100] 1 pairs
+Gemini key #6 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[009/100] 1 pairs
+[010/100] 2 pairs
+[011/100] 2 pairs
+[012/100] 8 pairs
+[013/100] 2 pairs
+[014/100] 3 pairs
+[015/100] 3 pairs
+[016/100] 5 pairs
+[017/100] 4 pairs
+[018/100] 4 pairs
+[019/100] 1 pairs
+[020/100] 6 pairs
+[021/100] 1 pairs
+[022/100] 1 pairs
+[023/100] 2 pairs
+[024/100] 1 pairs
+[025/100] 4 pairs
+[026/100] 2 pairs
+[027/100] 2 pairs
+[028/100] 9 pairs
+[029/100] 1 pairs
+[030/100] 6 pairs
+Gemini key #7 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[031/100] 2 pairs
+[032/100] 5 pairs
+[033/100] 3 pairs
+[034/100] 2 pairs
+[035/100] 8 pairs
+[036/100] 2 pairs
+[037/100] 5 pairs
+[038/100] 3 pairs
+Gemini key #8 failed ([WinError 10054] An existing connection was forcibly closed by the remote host); trying next key
+[039/100] 5 pairs
+[040/100] 0 pairs
+[041/100] 4 pairs
+[042/100] 1 pairs
+[043/100] 2 pairs
+[044/100] 3 pairs
+[045/100] 5 pairs
+[046/100] 2 pairs
+Gemini key #9 failed (503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand ); trying next key
+[047/100] 5 pairs
+[048/100] 10 pairs
+[049/100] 2 pairs
+[050/100] 5 pairs
+[051/100] 4 pairs
+[052/100] 4 pairs
+[053/100] 4 pairs
+[054/100] 3 pairs
+Gemini key #10 failed (503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand ); trying next key
+[055/100] 1 pairs
+[056/100] 3 pairs
+[057/100] 3 pairs
+[058/100] 5 pairs
+[059/100] 2 pairs
+Gemini key #11 failed (503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand ); trying next key
+[060/100] 5 pairs
+[061/100] 7 pairs
+[062/100] 5 pairs
+[063/100] 2 pairs
+[064/100] 3 pairs
+[065/100] 3 pairs
+[066/100] 3 pairs
+[067/100] 3 pairs
+[068/100] 2 pairs
+[069/100] 3 pairs
+[070/100] 4 pairs
+[071/100] 6 pairs
+[072/100] 3 pairs
+Gemini key #12 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[073/100] 5 pairs
+[074/100] 7 pairs
+[075/100] 2 pairs
+[076/100] 4 pairs
+[077/100] 4 pairs
+[078/100] 6 pairs
+[079/100] 5 pairs
+[080/100] 6 pairs
+[081/100] 3 pairs
+[082/100] 4 pairs
+[083/100] 12 pairs
+[084/100] 5 pairs
+[085/100] 4 pairs
+[086/100] 6 pairs
+[087/100] 5 pairs
+Gemini key #13 failed (429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and ); trying next key
+[088/100] 11 pairs
+[089/100] 7 pairs
+[090/100] 6 pairs
+[091/100] 0 pairs
+[092/100] 0 pairs
+[093/100] 0 pairs
+[094/100] 0 pairs
+[095/100] 0 pairs
+[096/100] 0 pairs
+[097/100] 0 pairs
+[098/100] 0 pairs
+[099/100] 0 pairs
+[100/100] 0 pairs
+
+judged_v7_main: 100/100 saved.
+
+=== v6_fresh2: 50 queries -> gemini_v6/judged_v6_fresh2.jsonl
+Judge model: models/gemini-3.5-flash
+[001/50] 6 pairs
+[002/50] 17 pairs
+[003/50] 4 pairs
+[004/50] 11 pairs

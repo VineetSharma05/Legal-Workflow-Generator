@@ -84,6 +84,9 @@ class RunSettings:
     domain_guide: bool = False
     none_abstain: bool = False
     strict_grade: bool = False
+    cover_suggested: bool = False
+    ground_fallback: bool = False
+    core_citations: bool = False
     trace_timing: bool = True
 
     def __post_init__(self):
@@ -130,7 +133,7 @@ class RunSettings:
             if k in picked:
                 picked[k] = int(picked[k])
         for k in ("verify_claims", "trace_timing", "suggest_provisions", "statute_search", "select_context", "domain_guide",
-                  "none_abstain", "strict_grade"):
+                  "none_abstain", "strict_grade", "cover_suggested", "ground_fallback", "core_citations"):
             if k in picked and isinstance(picked[k], str):
                 picked[k] = picked[k].strip().lower() in ("1", "true", "yes", "on")
         if "as_of" in picked:
