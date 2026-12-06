@@ -12,10 +12,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&display=swap"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=11">
 </head>
 
 <body>
@@ -26,13 +26,13 @@
             <div class="header-left">
                 <div class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 3v18M5 7h14M7 7l-3 7h6l-3-7zM17 7l-3 7h6l-3-7zM8 21h8" stroke="currentColor"
-                            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M12 4v16M6 8h12M8.5 8 6 14h5L8.5 8ZM15.5 8 13 14h5l-2.5-6ZM9 20h6"
+                            stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                 </div>
                 <div class="brand-text">
                     <h1>Legal Workflow Generator</h1>
-                    <span class="brand-subtitle">Indian Statutory Compliance</span>
+                    <span class="brand-subtitle">Indian statutory compliance</span>
                 </div>
             </div>
 
@@ -51,7 +51,7 @@
                     </svg>
                     Testing
                 </button>
-            </div> 
+            </div>
 
             <div class="header-right">
                 <div class="settings-group">
@@ -64,99 +64,198 @@
             </div>
         </header>
 
-        <!-- ═══ Chat View ═══ -->
-        <section id="chat-view" class="view active">
-            <div id="chat-messages" class="messages-scroll">
-                <div id="welcome-screen" class="welcome-screen">
-                    <div class="welcome-badge">Statutory Compliance Engine</div>
-                    <h2>Actionable Legal Workflows, Grounded in Statute</h2>
-                    <p>Ask compliance questions across Indian corporate, tax, data protection, IP, and employment law.
-                        Every step is cited and verified against statutory text.</p>
-                    <div class="suggestions">
-                        <button class="suggestion-btn"
-                            data-query="What are the steps to comply with the DPDP Act as a SaaS startup?">
-                            <span class="suggestion-tag">Data Protection</span>
-                            <span class="suggestion-text">DPDP Act compliance steps for SaaS startups</span>
-                        </button>
-                        <button class="suggestion-btn"
-                            data-query="How to set up an Internal Complaints Committee under the POSH Act?">
-                            <span class="suggestion-tag">Employment</span>
-                            <span class="suggestion-text">Setting up an Internal Committee under the POSH Act</span>
-                        </button>
-                        <button class="suggestion-btn"
-                            data-query="What are the GST registration requirements for a new tech startup in India?">
-                            <span class="suggestion-tag">Taxation &amp; GST</span>
-                            <span class="suggestion-text">GST registration requirements for a new tech startup</span>
-                        </button>
-                        <button class="suggestion-btn"
-                            data-query="What are the minimum requirements to incorporate a private limited company in India?">
-                            <span class="suggestion-tag">Corporate Law</span>
-                            <span class="suggestion-text">Minimum requirements to incorporate a Private Limited
-                                company</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="chat-input-area">
-                <div class="input-wrapper">
-                    <textarea id="chat-input" placeholder="Ask a legal compliance question..." rows="1"
-                        aria-label="Chat input"></textarea>
-                    <button class="send-btn" id="send-btn" disabled aria-label="Send message">
-                        <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                            <path
-                                d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- ═══ Test Lab View ═══ -->
-        <section id="lab-view" class="view">
-            <div class="lab-container">
-                <div class="lab-header">
-                    <h2>Test Lab</h2>
-                    <p>Run individual pipeline units in isolation to inspect their input/output.</p>
-                </div>
-
-                <div class="lab-config">
-                    <select class="lab-unit-select" id="lab-unit">
-                        <option value="query">Query Processing (normalize → classify → context)</option>
-                        <option value="rag">RAG Pipeline (hybrid search → LLM generation)</option>
-                    </select>
-                    <div class="lab-settings">
-                        <div class="setting-item topk-control">
-                            <span class="setting-label">Top-K</span>
-                            <input type="range" class="topk-slider" id="lab-topk" min="1" max="10" value="3">
-                            <span class="topk-value" id="lab-topk-value">3</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="lab-input-area">
-                    <textarea class="lab-textarea" id="lab-query" placeholder="Enter your query to test..."
-                        rows="3"></textarea>
-                </div>
-
-                <button class="lab-run-btn" id="lab-run-btn">
-                    <span class="run-text">▸ Run Test</span>
-                    <span class="spinner"></span>
+        <div class="shell">
+            <aside class="sidebar">
+                <button class="new-chat-btn" type="button" onclick="location.reload()">
+                    <svg viewBox="0 0 20 20" fill="none">
+                        <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                    New conversation
                 </button>
 
-                <div class="lab-results" id="lab-results">
-                    <div class="lab-results-header">
-                        <span class="lab-results-title" id="lab-results-title">Output</span>
-                        <span class="lab-results-time" id="lab-results-time"></span>
-                    </div>
-                    <div class="lab-results-body" id="lab-results-body"></div>
+                <div class="sidebar-card about-card">
+                    <div class="sidebar-card-title">About this system</div>
+                    <p class="about-copy">
+                        An agentic RAG workflow assistant for Indian statutory compliance. Queries are decomposed by
+                        legal domain, searched against indexed central legislation, and checked for citation and claim
+                        grounding before an answer is returned.
+                    </p>
                 </div>
-            </div>
-        </section>
+
+                <div class="sidebar-section">
+                    <div class="sidebar-heading">Indexed Corpus · 5 Domains</div>
+                    <ul class="coverage-list">
+                        <li>
+                            <span class="cov-dot" style="--c:#8a5a3b"></span>
+                            <div>
+                                <strong>Corporate Governance</strong>
+                                <small>Companies Act 2013 · LLP Act · IBC · Contract Act</small>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="cov-dot" style="--c:#4b5c6e"></span>
+                            <div>
+                                <strong>Data Protection</strong>
+                                <small>DPDP Act 2023 &amp; Rules 2025 · IT Act · CERT-In</small>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="cov-dot" style="--c:#6b5a87"></span>
+                            <div>
+                                <strong>Intellectual Property</strong>
+                                <small>Copyright · Patents · Trade Marks · Designs</small>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="cov-dot" style="--c:#94661a"></span>
+                            <div>
+                                <strong>Taxation &amp; GST</strong>
+                                <small>CGST &amp; IGST · Income Tax Act 1961 &amp; 2025</small>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="cov-dot" style="--c:#47703f"></span>
+                            <div>
+                                <strong>Employment &amp; Workplace</strong>
+                                <small>POSH · Industrial Disputes · EPF · ESI · RPwD</small>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="sidebar-heading">Verification Pipeline</div>
+                    <ol class="process-list">
+                        <li>
+                            <strong>Classify &amp; route</strong>
+                            <span>Detects intent and target domains; abstains if out of scope.</span>
+                        </li>
+                        <li>
+                            <strong>Per-domain retrieval</strong>
+                            <span>Hybrid lexical + vector search with query rewrite on retry.</span>
+                        </li>
+                        <li>
+                            <strong>Cite &amp; verify</strong>
+                            <span>Checks cited provision IDs, step entailment, and groundedness.</span>
+                        </li>
+                    </ol>
+                </div>
+
+                <div class="sidebar-footer">
+                    Research &amp; informational tool — not legal advice. Consult a qualified legal professional before
+                    acting.
+                </div>
+            </aside>
+
+            <main class="main">
+                <!-- ═══ Chat View ═══ -->
+                <section id="chat-view" class="view active">
+                    <div id="chat-messages" class="messages-scroll">
+                        <div id="welcome-screen" class="welcome-screen">
+                            <h2>What do you need to comply with?</h2>
+                            <p>Ask questions across Indian corporate, tax, data protection, IP, and employment law. Open
+                                the pipeline inspector on any reply to view retrieved sections, claim checks, and
+                                knowledge gaps.</p>
+                            <div class="suggestions">
+                                <button class="suggestion-btn"
+                                    data-query="What are the steps to comply with the DPDP Act as a SaaS startup?">
+                                    <span class="suggestion-tag">Data Protection</span>
+                                    <span class="suggestion-text">DPDP Act compliance steps for SaaS startups</span>
+                                </button>
+                                <button class="suggestion-btn"
+                                    data-query="How to set up an Internal Complaints Committee under the POSH Act?">
+                                    <span class="suggestion-tag">Employment</span>
+                                    <span class="suggestion-text">Setting up an Internal Committee under the POSH
+                                        Act</span>
+                                </button>
+                                <button class="suggestion-btn"
+                                    data-query="What are the GST registration requirements for a new tech startup in India?">
+                                    <span class="suggestion-tag">Taxation &amp; GST</span>
+                                    <span class="suggestion-text">GST registration requirements for a new tech
+                                        startup</span>
+                                </button>
+                                <button class="suggestion-btn"
+                                    data-query="What are the minimum requirements to incorporate a private limited company in India?">
+                                    <span class="suggestion-tag">Corporate Law</span>
+                                    <span class="suggestion-text">Minimum requirements to incorporate a Private Limited
+                                        company</span>
+                                </button>
+                            </div>
+                            <div class="welcome-meta">
+                                <div class="meta-item"><span class="meta-num">5</span><span class="meta-label">legal
+                                        domains</span></div>
+                                <div class="meta-item"><span class="meta-num">56</span><span class="meta-label">indexed
+                                        Acts, Codes &amp; Rules</span></div>
+                                <div class="meta-item"><span class="meta-num">4,888</span><span
+                                        class="meta-label">statutory provisions in corpus</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chat-input-area">
+                        <div class="input-wrapper">
+                            <textarea id="chat-input" placeholder="Ask a legal compliance question..." rows="1"
+                                aria-label="Chat input"></textarea>
+                            <button class="send-btn" id="send-btn" disabled aria-label="Send message">
+                                <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path
+                                        d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="input-hint">Answers are generated from statute text and may be incomplete. Enter to
+                            send, Shift+Enter for a new line.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ Test Lab View ═══ -->
+                <section id="lab-view" class="view">
+                    <div class="lab-container">
+                        <div class="lab-header">
+                            <h2>Test Lab</h2>
+                            <p>Run individual pipeline units in isolation to inspect their input/output.</p>
+                        </div>
+
+                        <div class="lab-config">
+                            <select class="lab-unit-select" id="lab-unit">
+                                <option value="query">Query Processing (normalize → classify → context)</option>
+                                <option value="rag">RAG Pipeline (hybrid search → LLM generation)</option>
+                            </select>
+                            <div class="lab-settings">
+                                <div class="setting-item topk-control">
+                                    <span class="setting-label">Top-K</span>
+                                    <input type="range" class="topk-slider" id="lab-topk" min="1" max="10" value="3">
+                                    <span class="topk-value" id="lab-topk-value">3</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="lab-input-area">
+                            <textarea class="lab-textarea" id="lab-query" placeholder="Enter your query to test..."
+                                rows="3"></textarea>
+                        </div>
+
+                        <button class="lab-run-btn" id="lab-run-btn">
+                            <span class="run-text">▸ Run Test</span>
+                            <span class="spinner"></span>
+                        </button>
+
+                        <div class="lab-results" id="lab-results">
+                            <div class="lab-results-header">
+                                <span class="lab-results-title" id="lab-results-title">Output</span>
+                                <span class="lab-results-time" id="lab-results-time"></span>
+                            </div>
+                            <div class="lab-results-body" id="lab-results-body"></div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
 
     </div>
 
-    <script src="/static/app.js?v=6"></script>
+    <script src="/static/app.js?v=7"></script>
 </body>
 
 </html>
